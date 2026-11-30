@@ -1,0 +1,57 @@
+name: AI discovery DLP lab
+on:
+  push:
+    paths:
+      - 'tower/ai_discovery_dlp.py'
+      - 'tower/mcp_identity_lab.py'
+      - 'tower/access_demo.py'
+      - 'tower/core.py'
+      - 'tower/report.py'
+      - 'tests/test_ai_discovery_dlp.py'
+      - '.github/workflows/ai-discovery-dlp.yml'
+  pull_request:
+    paths:
+      - 'tower/ai_discovery_dlp.py'
+      - 'tower/mcp_identity_lab.py'
+      - 'tower/access_demo.py'
+      - 'tower/core.py'
+      - 'tower/report.py'
+      - 'tests/test_ai_discovery_dlp.py'
+      - '.github/workflows/ai-discovery-dlp.yml'
+permissions:
+  contents: read
+jobs:
+  local-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test dedicated fixtures and #21 identity regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p lab-results
+          git rev-parse HEAD > lab-results/revision.txt
+          python --version >> lab-results/revision.txt
+          python -m unittest discover -s tests -p test_ai_discovery_dlp.py -v 2>&1 | tee lab-results/dlp-tests.txt
+          python -m unittest discover -s tests -p test_ai_governance_mcp_lab.py -v 2>&1 | tee lab-results/mcp-tests.txt
+      - name: Generate and verify synthetic evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m tower.ai_discovery_dlp --output lab-results/evidence | tee lab-results/metrics.txt
+          python -c 'import hashlib,json,pathlib; p=pathlib.Path("lab-results/evidence"); m=json.loads((p/"manifest.json").read_text()); assert set(m)=={str(f.relative_to(p)) for f in p.rglob("*") if f.is_file()}-{"manifest.json"}; assert all(hashlib.sha256((p/k).read_bytes()).hexdigest()==v for k,v in m.items()); print("Manifest verified:",len(m),"files")' | tee lab-results/manifest-verification.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-discovery-dlp-evidence
+          path: lab-results/
+          if-no-files-found: error
+          retention-days: 14
