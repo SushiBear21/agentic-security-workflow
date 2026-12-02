@@ -6,7 +6,9 @@ import statistics
 from copy import deepcopy
 from datetime import date, timedelta
 from pathlib import Path
-from time import perf_counter_ns
+from time import perf_counter_ns, time
+import math
+import hashlib
 
 from app.workflow import digest
 from tower import adoption, core
@@ -130,12 +132,13 @@ def analyze(data, indexed=True):
     rows = data["issues"]
     as_of = day(data["as_of"])
     index = {r["id"]:r["status"] for r in rows} if indexed else None
+    snapshot_hash = digest(data)
     claims = []
     for r in rows:
         unresolved = [d for d in r["deps"] if (
             index[d] if indexed else next(x["status"] for x in rows if x["id"] == d)) != "done"]
         evidence = {"source":"tests/fixtures/executive_portfolio_v1.json",
-                    "record":r["id"],"row_sha256":digest(r),"snapshot_sha256":digest(data)}
+                    "record":r["id"],"row_sha256":digest(r),"snapshot_sha256":snapshot_hash}
         for f in flags(r, unresolved, as_of):
             claims.append({"issue":r["id"],"claim":f,"evidence":evidence})
     return claims
@@ -200,7 +203,7 @@ class DecisionLab:
         for r in data["issues"]:
             # Map to the existing finding schema, retaining source digest; no external action.
             rows.append({"id":r["id"],"synthetic":True,"kind":"security",
-                         "category":"unpatched_component","title":"Synthetic executive review",
+                         "category":"benign","title":"Synthetic executive review",
                          "owner":r["owner"],"likelihood":1,"impact":1,
                          "milestone":r["milestone"],"due":r["due"],"dependencies":r["deps"],
                          "evidence":"Executive fixture row "+digest(r)+" snapshot "+digest(data),
@@ -209,6 +212,7 @@ class DecisionLab:
         self._recommendations = {r["issue"]:r for r in investment(data,analyze(data))}
 
     def run(self,command,actor,args,now):
+        require(type(now) in (int,float) and math.isfinite(now))
         role = PRINCIPALS.get(actor) if isinstance(actor,str) else None
         required = {"propose":"requester","approve":"approver","reject":"approver","execute":"executor"}.get(command)
         safe_actor = actor if role else "unauthenticated"
@@ -236,7 +240,8 @@ class DecisionLab:
                    "proposal_sha256":result if command=="propose" else args["id"]},now)
         return result
 
-    def inspect(self,key):
+    def inspect(self,key,actor):
+        require(actor in {"lab-requester","lab-approver"})
         return deepcopy(self._state["proposals"][key]["payload"])
 
     def receipt(self):
@@ -294,6 +299,36 @@ def benchmark(data,repetitions=40):
             "equal_outputs":repetitions,"scope":"measured machine runtime on repeated fixture; not human productivity or model performance"}
 
 
+def render_dashboard(report):
+    def table(headers, rows):
+        cell = lambda v: html.escape(str(v))
+        return "<table><thead><tr>"+"".join("<th>"+cell(h)+"</th>" for h in headers)+"</tr></thead><tbody>"+"".join(
+            "<tr>"+"".join("<td>"+cell(v)+"</td>" for v in row)+"</tr>" for row in rows)+"</tbody></table>"
+    brief=report["executive_brief"]
+    trans=report["transformation"]
+    evaluation=report["evaluation"]
+    perf=report["productivity_lab"]
+    return ("<!doctype html><html lang='en'><meta charset='utf-8'><title>Executive portfolio lab</title>"
+            "<style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem;color:#152b3c}"
+            "table{border-collapse:collapse;width:100%;margin-bottom:2rem}td,th{padding:.6rem;border-bottom:1px solid #cbd5e1;text-align:left}"
+            "th{background:#e5edf4}h2{margin-top:2rem}code{overflow-wrap:anywhere}</style>"
+            "<h1>Executive portfolio — synthetic only</h1><p>As of "+html.escape(report["as_of"])+"</p>"
+            "<p>Fixture status: "+str(brief["completed"])+" of "+str(brief["issues"])+" completed. "
+            "No live company, employee or customer data. All investment decisions pending.</p>"
+            "<h2>Risk committee escalations</h2>"+table(["Record","Finding","Evidence SHA-256"],
+                [(x["issue"],x["claim"],x["evidence"]["row_sha256"]) for x in brief["claims"]])+
+            "<h2>Investment and pilot decision register</h2>"+table(["Record","Owner","Priority","Cost estimate","Recommendation","Decision"],
+                [(x["issue"],x["owner"],x["priority_score"],x["assumed_cost_usd"],x["recommendation"],x["decision"]) for x in report["decision_register"]])+
+            "<h2>Transformation maturity and workforce</h2>"+table(["Dimension","Fixture level (1–5)"],sorted(trans["maturity"].items()))+
+            "<p>Fictional training completion: "+str(trans["training"]["completed"])+"/"+str(trans["training"]["eligible"])+"</p>"
+            "<p>Adoption fixture activation: "+str(trans["adoption"]["active_users"])+"/"+str(trans["adoption"]["eligible_users"])+"</p>"
+            "<h2>ROI sensitivity — estimates, not realized savings</h2>"+table(["Adoption","Seconds saved assumption","Annual capacity value","Net value","ROI fraction"],
+                [(x["assumed_adoption"],x["assumed_seconds_saved"],x["gross_annual_capacity_value_usd"],x["net_capacity_value_usd"],x["roi_fraction"]) for x in trans["roi_sensitivity"]])+
+            "<h2>Measured machine benchmark and fixture validation</h2>"+table(["Metric","Value"],
+                [(k,v) for k,v in perf.items() if not isinstance(v,list)]+list(evaluation.items()))+
+            "<p>See JSON for full evidence, assumptions and samples. Not an enterprise adoption or human productivity measurement.</p></html>")
+
+
 def build(output):
     data=validate(json.loads(FIXTURE.read_text()))
     claims=analyze(data)
@@ -308,9 +343,8 @@ def build(output):
     out=Path(output)
     out.mkdir(parents=True,exist_ok=False)
     (out/"executive-report.json").write_text(json.dumps(report,indent=2)+"\n")
-    (out/"dashboard.html").write_text("<!doctype html><meta charset='utf-8'><title>Executive synthetic lab</title>"
-       "<h1>Executive portfolio — synthetic only</h1><pre>"+html.escape(json.dumps(report,indent=2))+"</pre>")
-    (out/"manifest.json").write_text(json.dumps({p.name:__import__("hashlib").sha256(p.read_bytes()).hexdigest()
+    (out/"dashboard.html").write_text(render_dashboard(report),encoding="utf-8")
+    (out/"manifest.json").write_text(json.dumps({p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                                                for p in sorted(out.iterdir())},indent=2)+"\n")
     return report
 
@@ -318,8 +352,26 @@ def build(output):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",required=True)
+    parser.add_argument("--review-issue",help="Optional local human rehearsal; no external effects")
     args=parser.parse_args()
     report=build(args.output)
+    if args.review_issue:
+        data=validate(json.loads(FIXTURE.read_text()))
+        lab=DecisionLab(data)
+        key=lab.run("propose","lab-requester",{"id":args.review_issue},time())
+        print(json.dumps(lab.inspect(key,"lab-approver"),indent=2))
+        print("Simulation only. To approve the exact payload type APPROVE "+key)
+        params={"id":key,"sha256":key}
+        if input("> ").strip()=="APPROVE "+key:
+            lab.run("approve","lab-approver",params,time())
+            lab.run("execute","lab-executor",params,time())
+        else:
+            lab.run("reject","lab-approver",params,time())
+        receipt=lab.receipt()
+        receipt["approval_basis"]="local operator prompt; personas not independently authenticated"
+        p=Path(args.output)
+        (p/"operator-rehearsal.json").write_text(json.dumps(receipt,indent=2)+"\n")
+        (p/"manifest.json").write_text(json.dumps({x.name:hashlib.sha256(x.read_bytes()).hexdigest() for x in sorted(p.iterdir()) if x.name!="manifest.json"},indent=2)+"\n")
     print(json.dumps({"evaluation":report["evaluation"],"productivity_lab":{
         k:v for k,v in report["productivity_lab"].items() if not isinstance(v,list)}},indent=2))
 
