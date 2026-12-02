@@ -147,3 +147,8 @@ SHA-256-bound evidence manifest. The recorded outcome was
 
 [Evaluation protocol](prospective-evaluation.md) ·
 [Container scan run](https://github.com/SushiBear21/agentic-security-workflow/actions/runs/44171202837)
+
+
+## Federal mission proof-of-value extension
+
+See the [Federal AI handoff lab (#25)](federal-ai-handoff.md) for the pinned CTI-to-agent local demonstration, requirements traceability, fictional onboarding, adoption and EBR, and the held transition decision. The existing README links to this customer deployment guide; shared README edits are deferred because other open PRs own that file.

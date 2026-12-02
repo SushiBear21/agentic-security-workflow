@@ -1,0 +1,54 @@
+name: Federal AI handoff lab
+on:
+  pull_request:
+    paths:
+      - 'tower/federal_handoff.py'
+      - 'tests/test_federal_handoff.py'
+      - 'docs/portfolio/federal-ai-handoff.md'
+      - '.github/workflows/federal-handoff.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          path: workflow
+      - uses: actions/checkout@v6
+        with:
+          repository: SushiBear21/ai-cyber-threat-intel
+          ref: 732b5e1d782fe8a68f4a6cef7678ae8dc8b3dbf9
+          persist-credentials: false
+          path: cti
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned dependencies
+        working-directory: workflow
+        run: python -m pip install -r requirements.txt
+      - name: Handoff regression checks
+        working-directory: workflow
+        run: python -m unittest discover -s tests -p test_federal_handoff.py -v
+      - name: Cross-repository pilot and existing release rehearsal
+        working-directory: workflow
+        run: python -m tower.federal_handoff --cti ../cti --output handoff-evidence
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: federal-handoff-evidence
+          path: workflow/handoff-evidence/
+          retention-days: 7
+          if-no-files-found: warn
