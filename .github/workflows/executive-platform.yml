@@ -1,0 +1,50 @@
+name: Executive platform validation
+on:
+  pull_request:
+    paths:
+      - 'tower/executive_platform.py'
+      - 'tests/test_executive_platform.py'
+      - 'tests/fixtures/executive_portfolio_v1.json'
+      - 'docs/portfolio/ai-program-delivery-case-study.md'
+      - '.github/workflows/executive-platform.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-executive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test executive workflow and report generation
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          python -m unittest discover -s tests -p 'test_executive_platform.py' -v 2>&1 | tee evidence/test-results.txt
+          python -m tower.executive_platform --output evidence/report | tee evidence/metrics.json
+          git rev-parse HEAD > evidence/checked-out-sha.txt
+          python --version > evidence/python-version.txt
+      - name: Verify exported report checksums
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("evidence/report")
+          for name, expected in json.loads((root / "manifest.json").read_text()).items():
+              assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected
+          print("Report export SHA-256 verified")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: executive-platform-evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
