@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "as_of": "2026-12-02",
+  "issues": [
+    {
+      "id": "EX-1",
+      "owner": "security",
+      "milestone": "pilot",
+      "status": "open",
+      "due": "2026-11-28",
+      "deps": [],
+      "risk": 20,
+      "exception": "2026-12-05",
+      "cost": 12000,
+      "benefit": 36000,
+      "value": 5,
+      "feasibility": 4
+    },
+    {
+      "id": "EX-2",
+      "owner": "delivery",
+      "milestone": "launch",
+      "status": "open",
+      "due": "2026-12-10",
+      "deps": [
+        "EX-1"
+      ],
+      "risk": 12,
+      "exception": null,
+      "cost": 8000,
+      "benefit": 20000,
+      "value": 4,
+      "feasibility": 3
+    },
+    {
+      "id": "EX-3",
+      "owner": "enablement",
+      "milestone": "pilot",
+      "status": "done",
+      "due": "2026-11-25",
+      "deps": [],
+      "risk": 4,
+      "exception": null,
+      "cost": 4000,
+      "benefit": 10000,
+      "value": 3,
+      "feasibility": 5
+    },
+    {
+      "id": "EX-4",
+      "owner": "security",
+      "milestone": "scale",
+      "status": "open",
+      "due": "2026-12-02",
+      "deps": [
+        "EX-3"
+      ],
+      "risk": 16,
+      "exception": "2026-12-01",
+      "cost": 15000,
+      "benefit": 45000,
+      "value": 5,
+      "feasibility": 3
+    },
+    {
+      "id": "EX-5",
+      "owner": "delivery",
+      "milestone": "scale",
+      "status": "open",
+      "due": "2026-12-20",
+      "deps": [
+        "EX-3"
+      ],
+      "risk": 6,
+      "exception": "2026-12-20",
+      "cost": 6000,
+      "benefit": 15000,
+      "value": 4,
+      "feasibility": 5
+    },
+    {
+      "id": "EX-6",
+      "owner": "enablement",
+      "milestone": "launch",
+      "status": "open",
+      "due": "2026-11-30",
+      "deps": [
+        "EX-3"
+      ],
+      "risk": 8,
+      "exception": null,
+      "cost": 3000,
+      "benefit": 9000,
+      "value": 4,
+      "feasibility": 4
+    }
+  ],
+  "maturity": {
+    "strategy": 3,
+    "governance": 2,
+    "data": 2,
+    "workforce": 1,
+    "delivery": 2,
+    "measurement": 1
+  },
+  "training": {
+    "eligible": 20,
+    "completed": 12,
+    "assessment_passed": 9
+  },
+  "economics": {
+    "eligible_users": 20,
+    "tasks_per_user_month": 30,
+    "loaded_hourly_rate": 80,
+    "adoption_rates": [
+      0.25,
+      0.5,
+      0.75
+    ],
+    "assumed_seconds_saved": [
+      30,
+      90,
+      180
+    ],
+    "annual_cost": 12000
+  }
+}
