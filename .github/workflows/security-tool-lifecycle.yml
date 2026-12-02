@@ -1,0 +1,107 @@
+name: Security tool lifecycle offline GitOps
+on:
+  pull_request:
+    paths:
+      - 'tower/security_tool_lifecycle.py'
+      - 'tests/test_security_tool_lifecycle.py'
+      - 'infra/security-tool-sandbox/**'
+      - '.github/workflows/security-tool-lifecycle.yml'
+      - 'docs/portfolio/security-tool-lifecycle.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      AWS_EC2_METADATA_DISABLED: 'true'
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Python unit and policy regression
+        shell: bash
+        run: |
+          mkdir -p receipts
+          python -m unittest discover -s tests -p test_security_tool_lifecycle.py -v 2>&1 | tee receipts/unit-tests.txt
+          python -m tower.security_tool_lifecycle --output lifecycle-evidence
+          git rev-parse HEAD > receipts/checkout-sha.txt
+          python --version > receipts/python-version.txt
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+          terraform_wrapper: false
+      - name: Provider-free Terraform rehearsal
+        shell: bash
+        run: |
+          root="$PWD"
+          receipts="$root/receipts"
+          evidence="$root/lifecycle-evidence"
+          cd infra/security-tool-sandbox
+          terraform version > "$receipts/terraform-version.txt"
+          terraform init -backend=false -input=false -no-color
+          terraform validate -no-color
+          python - "$evidence" <<'PY'
+          import json, sys
+          from pathlib import Path
+          d=Path(sys.argv[1])
+          c=json.loads((d/"candidate.json").read_text())
+          c["configuration"]["resources"]["edr"]["public_access"]=True
+          (d/"denied.json").write_text(json.dumps(c))
+          PY
+          if terraform plan -input=false -no-color -var-file="$evidence/denied.json" > "$receipts/denied-plan.txt" 2>&1; then
+            echo 'Unsafe plan accepted'; exit 1
+          fi
+          grep -q 'Local fixture scope' "$receipts/denied-plan.txt"
+          terraform plan -input=false -no-color -var-file="$evidence/baseline.json" -out=baseline.tfplan > "$receipts/baseline-plan.txt"
+          sha256sum baseline.tfplan > "$receipts/plan-sha256.txt"
+          terraform apply -input=false -no-color baseline.tfplan
+          terraform output -json configuration > "$receipts/baseline-output.json"
+          terraform plan -input=false -no-color -var-file="$evidence/candidate.json" -out=candidate.tfplan > "$receipts/candidate-plan.txt"
+          sha256sum candidate.tfplan >> "$receipts/plan-sha256.txt"
+          terraform show -json candidate.tfplan > "$RUNNER_TEMP/candidate-plan.json"
+          python - "$RUNNER_TEMP/candidate-plan.json" <<'PY'
+          import json,sys
+          p=json.load(open(sys.argv[1]))
+          changes={r["address"]:r["change"]["actions"] for r in p["resource_changes"] if r["change"]["actions"]!=["no-op"]}
+          assert changes=={'terraform_data.tool["legacy"]':['delete'], 'terraform_data.tool["sase"]':['update'], 'terraform_data.tool["sase-pilot"]':['create']}, changes
+          PY
+          terraform apply -input=false -no-color candidate.tfplan
+          terraform output -json configuration > "$receipts/candidate-output.json"
+          terraform plan -input=false -no-color -var-file="$evidence/baseline.json" -out=recovery.tfplan > "$receipts/recovery-plan.txt"
+          sha256sum recovery.tfplan >> "$receipts/plan-sha256.txt"
+          terraform apply -input=false -no-color recovery.tfplan
+          terraform output -json configuration > "$receipts/restored-output.json"
+          python - "$evidence" "$receipts" <<'PY'
+          import json, sys
+          from pathlib import Path
+          e,r=map(Path,sys.argv[1:])
+          load=lambda p:json.loads(p.read_text())
+          assert load(r/"baseline-output.json")==load(e/"baseline.json")["configuration"]
+          assert load(r/"candidate-output.json")==load(e/"candidate.json")["configuration"]
+          assert load(r/"restored-output.json")==load(r/"baseline-output.json")
+          (r/"terraform-checks.json").write_text(json.dumps({
+            "provider_free_local_only":True,"public_access_denied":True,
+            "candidate_change_set_verified":True,"candidate_output_verified":True,
+            "restored_output_verified":True},indent=2))
+          PY
+          terraform destroy -auto-approve -input=false -no-color -var-file="$evidence/baseline.json" > "$receipts/cleanup.txt"
+          test -z "$(terraform state list)"
+          echo 'Local state empty after destroy' >> "$receipts/cleanup.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-tool-lifecycle-evidence
+          path: |
+            receipts/
+            lifecycle-evidence/
+          retention-days: 14
