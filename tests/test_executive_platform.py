@@ -70,7 +70,7 @@ class ExecutiveTest(unittest.TestCase):
     def test_exact_approval_and_replay(self):
         lab=ex.DecisionLab(self.data)
         key=lab.run("propose","lab-requester",{"id":"EX-5"},100)
-        self.assertEqual(ex.digest(lab.inspect(key)),key)
+        self.assertEqual(ex.digest(lab.inspect(key,"lab-approver")),key)
         args={"id":key,"sha256":key}
         for command,actor,bad in [
             ("execute","lab-executor",args),
