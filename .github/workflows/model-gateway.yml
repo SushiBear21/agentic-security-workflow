@@ -1,0 +1,38 @@
+name: Synthetic enterprise model gateway
+on:
+  pull_request:
+    paths:
+      - 'gateway/**'
+      - 'tests/test_model_gateway.py'
+      - 'docs/portfolio/enterprise-model-gateway.md'
+      - '.github/workflows/model-gateway.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run offline gateway regression
+        run: python -m unittest discover -s tests -p 'test_model_gateway.py' -v
+      - name: Export sanitized synthetic evidence
+        run: |
+          mkdir -p artifacts
+          python - <<'PY'
+          from gateway.model_gateway import Gateway, Request
+          g = Gateway()
+          g.execute(Request("agency-demo", "analyst", "public", "fictional lab request"))
+          with open("artifacts/gateway-evidence.json", "w") as f:
+              f.write(g.export_json() + "\n")
+          PY
+          sha256sum artifacts/gateway-evidence.json | tee artifacts/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-model-gateway-evidence
+          path: artifacts/
+          retention-days: 14
