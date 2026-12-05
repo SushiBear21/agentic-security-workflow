@@ -1,0 +1,33 @@
+name: Synthetic practice and detection maturity lab
+on:
+  pull_request:
+    paths:
+      - 'tower/practice_simulation.py'
+      - 'tower/detection_maturity.py'
+      - 'tests/test_practice_detection.py'
+      - 'docs/portfolio/practice-detection-lab.md'
+      - '.github/workflows/practice-detection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests -p test_practice_detection.py -v
+      - run: mkdir -p practice-detection-evidence && python -m tower.practice_simulation --output practice-detection-evidence/practice.json && python -m tower.detection_maturity --output practice-detection-evidence/detection.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-practice-detection-evidence
+          path: practice-detection-evidence/
+          retention-days: 30
