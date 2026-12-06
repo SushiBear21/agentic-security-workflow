@@ -1,0 +1,34 @@
+name: Synthetic FedRAMP 20x assurance
+on:
+  pull_request:
+    paths:
+      - 'labs/fedramp20x_assurance.py'
+      - 'tests/test_fedramp20x_assurance.py'
+      - '.github/workflows/fedramp20x-assurance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-assurance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate synthetic assurance
+        run: python -m unittest discover -s tests -p 'test_fedramp20x_assurance.py' -v
+      - name: Reproduce blocked evidence
+        run: |
+          python -m labs.fedramp20x_assurance --output fedramp20x-export/report.json
+          python -m json.tool fedramp20x-export/report.json >/dev/null
+          sha256sum fedramp20x-export/report.json > fedramp20x-export/SHA256SUMS
+          printf '%s\n' "$GITHUB_SHA" > fedramp20x-export/CHECKED_OUT_SHA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-fedramp20x-assurance
+          path: fedramp20x-export/
+          retention-days: 30
