@@ -20,8 +20,21 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -p test_saas_extension.py -v
-      - run: python -m tracker.saas_extension --output saas-review-extension.json
+      - name: Check out shared AWS evidence inputs at their pinned revision
+        uses: actions/checkout@v6
+        with:
+          ref: c56d6282fc62c85cfb0b5141430e2d9d9d8da6eb
+          path: _shared_aws
+          persist-credentials: false
+      - name: Generate the shared AWS evidence index
+        working-directory: _shared_aws
+        run: python -m tower.shared_aws_evidence --output ../_shared_aws_evidence
+      - name: Reconcile the two-product audit packet against the AWS index
+        env:
+          SHARED_AWS_INDEX: ${{ github.workspace }}/_shared_aws_evidence/shared-aws-index.json
+        run: |
+          python -m unittest discover -s tests -p test_saas_extension.py -v
+          python -m tracker.saas_extension --shared-aws-index "$SHARED_AWS_INDEX" --output saas-review-extension.json
       - uses: actions/upload-artifact@v4
         with:
           name: saas-review-extension
