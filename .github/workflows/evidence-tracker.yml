@@ -23,6 +23,7 @@ jobs:
       - name: Run tracker controls
         run: |
           python -m unittest discover -s tests -p test_tracker.py -v
+          python -m unittest discover -s tests -p test_commercial_delivery.py -v
           node --check tracker/tracker.js
           mkdir -p evidence
       - name: Prepare Chromium acceptance checks
@@ -89,9 +90,11 @@ jobs:
           status=0
           python -m tracker.smoke --credentials "$work/credentials.json" --output evidence/candidate.json || status=$?
           test "$status" = 1
+          blocked_ns=$(python -c 'from time import monotonic_ns; print(monotonic_ns())')
           docker rm tracker-smoke
           start /credentials.json
           smoke recovery --baseline evidence/baseline.json
+          python -c 'import json, sys; from datetime import datetime, timezone; from time import monotonic_ns; print(json.dumps(dict(blocked_ns=int(sys.argv[1]), recovered_ns=monotonic_ns(), observed_at=datetime.now(timezone.utc).isoformat())))' "$blocked_ns" > evidence/commercial-timing.json
           image_id=$(docker image inspect --format '{{.Id}}' "$image")
           pr=()
           if [[ -n "$GH_PR" ]]; then pr=(--pull-request "$GH_PR"); fi
@@ -99,6 +102,8 @@ jobs:
             --scan evidence/tracker-scan.json --sbom evidence/tracker-sbom.json --browser evidence/browser.json \
             --baseline evidence/baseline.json --candidate evidence/candidate.json --recovery evidence/recovery.json \
             --output evidence/tracker-release.json
+      - name: Bind commercial rollout and SLO evidence to this release
+        run: python -m tracker.commercial_delivery --evidence evidence --output evidence/commercial-delivery.json
       - name: Generate the CMMC exercise
         if: ${{ !cancelled() }}
         run: python -m tracker.assessment --output evidence/cmmc-exercise.json

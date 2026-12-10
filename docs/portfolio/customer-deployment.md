@@ -147,3 +147,7 @@ SHA-256-bound evidence manifest. The recorded outcome was
 
 [Evaluation protocol](prospective-evaluation.md) ·
 [Container scan run](https://github.com/SushiBear21/agentic-security-workflow/actions/runs/44171202837)
+
+## Commercial SaaS rollout rehearsal
+
+The simulated tracker engagement moves from pilot to a staged launch decision with explicit adoption, token consumption, customer value and support ownership. The exact-revision release rehearsal measures browser acceptance and recovery. [Commercial SaaS delivery simulation](commercial-saas-delivery.md)
