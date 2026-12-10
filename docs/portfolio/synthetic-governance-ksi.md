@@ -22,7 +22,7 @@ The default report has **eight missing observations and BLOCKED**; this is inten
 - **SOX ITGC**: fictional financial-reporting change approval EV-FI-03. No public issuer, materiality determination, actual ICFR audit or auditor reliance.
 - **FedRAMP 20x**: selected Class A KSI-CMT-LMC (changes), KSI-MLA-EVC (configuration), KSI-SVC-VRI (integrity). The current official 2026 rules page records a December 1, 2026 force_by_class revision. This is a KSI *mapping rehearsal*, not a claim that the selected observations meet 20x assessment criteria. See [official KSI catalog](https://www.fedramp.gov/2026/providers/20x/a/key-security-indicators/) and [Security Decision Record requirements](https://www.fedramp.gov/2026/reference/security-decision-record/).
 - **NIST SP 800-53 Rev. 5**: the official KSI page supplies the associated mappings; this lab does not equate a KSI demonstration to implementation of every associated control.
-- **OSCAL**: exports a draft OSCAL-shaped component-definition JSON with `oscal-version: 1.1.3` as an illustrative target only. JSON parsing and structural tests are **not official OSCAL schema validation**. Before integration, pin the applicable [NIST OSCAL release and schema](https://github.com/usnistgov/OSCAL/releases), run the official JSON schema validator, resolve any incompatibilities and record the actual schema digest/version. Do not ingest as validated OSCAL until that step passes.
+- **OSCAL**: the original crosswalk command still emits an illustrative draft. The Class A export validates the component definition using the pinned NIST 1.1.3 schema and records the result. [Class A package procedure](fedramp20x-assurance-extension.md)
 
 ## Evidence and reviewer gaps
 
@@ -32,4 +32,4 @@ Earlier audit PR #24 reports a first retention rehearsal but **zero completed mo
 
 ## Next validation gate
 
-Run dedicated CI, inspect exported artifact and checked-out commit SHA, pin and validate the current OSCAL JSON schema, and have independent reviewers evaluate framework applicability and sample evidence. Keep issues #16, #19 and #22 open.
+Inspect the validated Class A artifact and checked-out commit SHA. Independent reviewers still need to evaluate framework applicability and sample evidence. Keep issues #16, #19 and #22 open.
