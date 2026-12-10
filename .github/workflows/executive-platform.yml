@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'tower/executive_platform.py'
+      - 'tower/modernization_case.py'
+      - 'tests/test_modernization_case.py'
       - 'tests/test_executive_platform.py'
       - 'tests/fixtures/executive_portfolio_v1.json'
       - 'docs/portfolio/ai-program-delivery-case-study.md'
@@ -45,6 +47,17 @@ jobs:
               assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected
           print("Report export SHA-256 verified")
           PY
+      - name: Generate the executive modernization decision package
+        run: |
+          python -m unittest discover -s tests -p 'test_modernization_case.py' -v
+          python -m tower.modernization_case --output modernization-case
+          (cd modernization-case && sha256sum modernization-case.json executive-brief.md > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: executive-modernization-case
+          path: modernization-case/
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -7,6 +7,8 @@
 Start with the [portfolio overview](PORTFOLIO.md) for all five projects or the
 [10-minute walkthrough](docs/portfolio/walkthrough.md) for a guided review.
 
+The [executive modernization case study](docs/portfolio/executive-modernization.md) includes a fictional federal portfolio plan and a reproducible board brief.
+
 | Explore | Evidence |
 | --- | --- |
 | Security program delivery | [Control Tower](docs/control-tower.md) and [delivery case study](docs/portfolio/ai-program-delivery-case-study.md) |
