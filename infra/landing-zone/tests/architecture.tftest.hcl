@@ -55,7 +55,7 @@ run "reject_reused_account" {
   command = plan
 
   variables {
-    security_account_id = "222222222222"
+    workload_account_id = "222222222222"
   }
 
   expect_failures = [aws_s3_bucket.archive]
