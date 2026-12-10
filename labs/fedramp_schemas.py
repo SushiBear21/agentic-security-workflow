@@ -43,8 +43,9 @@ def fetch(directory):
 
 
 def validators(directory):
-    from jsonschema import FormatChecker
-    from jsonschema.validators import validator_for
+    import regex
+    from jsonschema import FormatChecker, ValidationError
+    from jsonschema.validators import extend, validator_for
     from referencing import Registry, Resource
 
     schemas = {
@@ -55,11 +56,28 @@ def validators(directory):
         schemas["common"]["$id"], Resource.from_contents(schemas["common"])
     )
     formats = FormatChecker(formats=["uri", "uri-reference", "date", "date-time", "uuid"])
+    # NIST uses Unicode property escapes in a Draft 7 pattern. Python's
+    # standard re engine cannot parse them, so keep the schema bytes intact
+    # and use a Unicode-aware engine for its pattern keyword and regex format.
+    oscal_schema_formats = FormatChecker()
+
+    @oscal_schema_formats.checks("regex", raises=regex.error)
+    def valid_regex(pattern):
+        return not isinstance(pattern, str) or bool(regex.compile(pattern))
+
+    def validate_pattern(validator, pattern, instance, schema):
+        if validator.is_type(instance, "string") and regex.search(pattern, instance) is None:
+            yield ValidationError(f"{instance!r} does not match {pattern!r}")
+
     result = {}
     for key in ("sdr", "oscal"):
         schema = schemas[key]
         validator = validator_for(schema)
-        validator.check_schema(schema)
+        if key == "oscal":
+            validator.check_schema(schema, format_checker=oscal_schema_formats)
+            validator = extend(validator, {"pattern": validate_pattern})
+        else:
+            validator.check_schema(schema)
         result[key] = validator(schema, registry=registry, format_checker=formats)
     return result
 

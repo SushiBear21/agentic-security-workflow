@@ -8,6 +8,7 @@ import unittest
 from labs.fedramp20x_assurance import date, sha
 from labs.fedramp_class_a import AS_OF, build_report, demo_observations, export, sdr_document
 from labs.fedramp_schemas import checked_bytes, validators
+from labs.governance_crosswalk import build, oscal_component
 
 NOW = date(AS_OF)
 
@@ -88,6 +89,15 @@ class OfficialSchemaTests(unittest.TestCase):
         self.assertFalse(docs["sdr"].is_valid(payload))
         del payload["fedRampRequirements"]
         self.assertIn("required", {e.validator for e in docs["sdr"].iter_errors(payload)})
+
+    def test_oscal_unicode_token_pattern_is_enforced(self):
+        validator = validators(self.directory)["oscal"]
+        document = oscal_component(build(NOW))
+        prop = document["component-definition"]["components"][0]["props"][0]
+        prop["name"] = "évidence"
+        validator.validate(document)
+        prop["name"] = "7evidence"
+        self.assertFalse(validator.is_valid(document))
 
     def test_invalid_oscal_is_rejected(self):
         docs = validators(self.directory)
