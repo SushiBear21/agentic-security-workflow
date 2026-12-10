@@ -1,0 +1,59 @@
+name: Synthetic FedRAMP 20x assurance
+on:
+  pull_request:
+    paths:
+      - 'labs/fedramp*.py'
+      - 'labs/governance_crosswalk.py'
+      - 'labs/requirements-fedramp.txt'
+      - 'tests/test_fedramp*.py'
+      - '.github/workflows/fedramp20x-assurance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-assurance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      FEDRAMP_SCHEMA_DIR: ${{ github.workspace }}/_fedramp_schemas
+      FEDRAMP_SHARED_AWS_INDEX: ${{ github.workspace }}/_fedramp_aws_evidence/shared-aws-index.json
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check out pinned shared AWS lab source
+        uses: actions/checkout@v6
+        with:
+          ref: b96b2d325bc0b2fbdda2dedf4a277b206d06a000
+          path: _fedramp_aws
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Prepare pinned public schemas and synthetic AWS evidence
+        run: |
+          python -m pip install -r requirements.txt -r labs/requirements-fedramp.txt
+          python -m labs.fedramp_schemas "$FEDRAMP_SCHEMA_DIR"
+          (cd _fedramp_aws && python -m tower.shared_aws_evidence --output ../_fedramp_aws_evidence)
+      - name: Validate schema conformance and the Class A fixture gates
+        run: |
+          python -m unittest discover -s tests -p 'test_fedramp*.py' -v
+          python -m unittest discover -s tests -p 'test_governance_crosswalk.py' -v
+      - name: Export and hash both review packets
+        run: |
+          python -m labs.fedramp_class_a --schema-dir "$FEDRAMP_SCHEMA_DIR" --output fedramp20x-export/missing --aws-index "$FEDRAMP_SHARED_AWS_INDEX"
+          python -m labs.fedramp_class_a --schema-dir "$FEDRAMP_SCHEMA_DIR" --output fedramp20x-export/retest --aws-index "$FEDRAMP_SHARED_AWS_INDEX" --demo
+          cd fedramp20x-export
+          sha256sum */*.json */*.md > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          printf '%s\n' "$GITHUB_SHA" > CHECKED_OUT_SHA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-fedramp20x-assurance
+          path: fedramp20x-export/
+          if-no-files-found: error
+          retention-days: 30
