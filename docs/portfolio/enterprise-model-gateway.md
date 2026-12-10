@@ -33,3 +33,15 @@ NIST AI RMF GOVERN/MAP: owner, model route and classification inventory; MEASURE
 
 ## Open limitations
 No HTTP API, real LLM, GPU, Kubernetes deployment, persistent ledger, transactional concurrency, network isolation test, independent cryptographic signer, OPA engine, OTLP exporter, live AWS/other provider, cost invoice, classified boundary, production metrics or real federal acceptance. Existing PRs #40–#43 and secure-enterprise-rag PR #6 own related files and must be merged/reconciled separately. Keep issue #39 open pending owner review and full integration.
+
+## Integrated loopback platform
+
+The production-style lab starts an ephemeral loopback HTTP service, executes a bounded acceptance exercise and exits. It calls the pinned MCP identity lab from #52 for signed short-lived authorization and its existing exact-request maker/checker gate. The route derives identity from authenticated claims. Analyst requests use their authorized mock route. Restricted requests require an executor and separate approval, execute only against the offline adapter, and reject changed or replayed requests. Expired and revoked credentials are denied. The approval action is available to the trusted local harness.
+
+```sh
+python -m gateway.platform --mcp-checkout PATH_TO_PINNED_52_CHECKOUT --ledger gateway.sqlite --output gateway-evidence.json
+```
+
+Use MCP checkout `a1652fd5c2e9019cf170885f142ea22fdd5e6926`. Use a new ledger when rerunning the exercise. SQLite serializes cumulative token budget reservations and completion IDs for the single fixture tenant and carries them across service instances. The HTTP exercise injects rate limits, timeout and adapter unavailability, then exercises recovery and disconnected routing. The evidence includes OTLP JSON spans with sanitized attributes, observed handler latency, a deliberate-outage success numerator and token/cost estimates. Exercise rates apply to the authored fault scenarios.
+
+The existing federal RFI, tiers, adoption plan, and runbook remain the product context. [Federal handoff lab](https://github.com/SushiBear21/agentic-security-workflow/pull/41) and [executive reporting](https://github.com/SushiBear21/agentic-security-workflow/pull/43) are the integration references. Deployment-grade identity and keys, multi-tenant operations, OTLP collector delivery, real model APIs and production performance, independently accepted approvals, and external control-plane integrations remain pending. No paid resources are involved.

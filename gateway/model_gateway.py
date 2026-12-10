@@ -10,6 +10,10 @@ CLASSIFICATIONS = ("public", "internal", "restricted")
 PROVIDER_COST_USD_PER_1K = {"primary": 0.002, "secondary": 0.003, "offline": 0.0}
 SAFE_ID = re.compile(r"^[a-zA-Z0-9_-]{1,48}$")
 
+def estimated_input_tokens(prompt):
+    return max(1, (len(prompt) + 3) // 4)
+
+
 class GatewayError(Exception):
     pass
 
@@ -84,7 +88,7 @@ class Gateway:
                 self.meter.denied += 1
                 raise GatewayError("policy_denied")
             state = self.meter.usage.setdefault(req.tenant, {"tokens": 0, "estimated_usd": 0.0})
-            tokens_in = max(1, (len(req.prompt) + 3) // 4)  # estimated tokenizer, not actual tokens
+            tokens_in = estimated_input_tokens(req.prompt)  # character-based fixture estimate
             reserve = tokens_in + req.budget_tokens
             if state["tokens"] + reserve > self.tenant_limits.get(req.tenant, 10000):
                 self.meter.denied += 1

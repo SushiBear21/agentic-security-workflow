@@ -4,6 +4,7 @@ on:
     paths:
       - 'gateway/**'
       - 'tests/test_model_gateway.py'
+      - 'tests/test_gateway_platform.py'
       - 'docs/portfolio/enterprise-model-gateway.md'
       - '.github/workflows/model-gateway.yml'
   workflow_dispatch:
@@ -13,24 +14,30 @@ jobs:
   synthetic-gateway:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GATEWAY_MCP_CHECKOUT: ${{ github.workspace }}/_gateway_identity
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: a1652fd5c2e9019cf170885f142ea22fdd5e6926
+          path: _gateway_identity
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Run offline gateway regression
-        run: python -m unittest discover -s tests -p 'test_model_gateway.py' -v
+      - name: Run offline gateway and HTTP identity regression
+        run: |
+          python -m unittest discover -s tests -p 'test_model_gateway.py' -v
+          python -m unittest discover -s tests -p 'test_gateway_platform.py' -v
       - name: Export sanitized synthetic evidence
         run: |
           mkdir -p artifacts
-          python - <<'PY'
-          from gateway.model_gateway import Gateway, Request
-          g = Gateway()
-          g.execute(Request("agency-demo", "analyst", "public", "fictional lab request"))
-          with open("artifacts/gateway-evidence.json", "w") as f:
-              f.write(g.export_json() + "\n")
-          PY
+          python -m gateway.platform --mcp-checkout "$GATEWAY_MCP_CHECKOUT" --ledger "$RUNNER_TEMP/gateway.sqlite" --output artifacts/gateway-evidence.json
           sha256sum artifacts/gateway-evidence.json | tee artifacts/SHA256SUMS
+          printf '%s\n' "$GITHUB_SHA" > artifacts/CHECKED_OUT_SHA
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-model-gateway-evidence
