@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sqlite3
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from threading import RLock, Thread
 from time import time, time_ns
 from urllib.error import HTTPError
@@ -17,19 +19,25 @@ from app.workflow import digest
 from gateway.model_gateway import FixtureAdapter, Gateway, GatewayError, Request, SAFE_ID, estimated_input_tokens
 
 IDENTITY_REVISION = "a1652fd5c2e9019cf170885f142ea22fdd5e6926"
+DLP_REVISION = "ff897fab8a8b42a6287b269b5cf07adda39f7276"
+SUPPLY_REVISION = "63e952eb39a61920387a4a54dece3c200f15668a"
 ACTORS = {"lab-requester": "analyst", "lab-executor": "restricted-operator"}
 FIELDS = {"id", "classification", "prompt", "budget_tokens"}
 
 
-def load_identity(checkout):
-    """Load the local, pinned MCP implementation selected by the operator."""
+def assert_checkout(checkout, revision):
     checkout = checkout.resolve()
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=checkout, text=True).strip()
 
-    if git("rev-parse", "HEAD") != IDENTITY_REVISION or git("status", "--porcelain", "--untracked-files=no"):
-        raise ValueError("Expected clean pinned MCP source")
-    path = checkout / "tower/mcp_identity_lab.py"
+    if git("rev-parse", "HEAD") != revision or git("status", "--porcelain", "--untracked-files=no"):
+        raise ValueError("Expected clean pinned source")
+    return checkout
+
+
+def load_identity(checkout):
+    """Load the local, pinned MCP implementation selected by the operator."""
+    path = assert_checkout(checkout, IDENTITY_REVISION) / "tower/mcp_identity_lab.py"
     spec = importlib.util.spec_from_file_location("pinned_mcp_identity", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -245,15 +253,46 @@ def exercise(platform):
         thread.join()
 
 
+def release_preflight(dlp_source, supply_source, rag_source):
+    dlp_source = assert_checkout(dlp_source, DLP_REVISION)
+    supply_source = assert_checkout(supply_source, SUPPLY_REVISION)
+    with TemporaryDirectory() as work:
+        directory = Path(work)
+        dlp, supply = directory / "dlp", directory / "supply"
+        subprocess.run([sys.executable, "-B", "-m", "tower.ai_discovery_dlp", "--output", str(dlp)],
+                       cwd=dlp_source, check=True, capture_output=True, text=True, timeout=90)
+        subprocess.run([sys.executable, "-B", "-m", "tower.model_supply",
+                        "--rag-root", str(rag_source.resolve()), "--output", str(supply)],
+                       cwd=supply_source, check=True, capture_output=True, text=True, timeout=90)
+        dlp_metrics = json.loads((dlp / "metrics.json").read_bytes())
+        dlp_cases = json.loads((dlp / "cases.json").read_bytes())
+        model = json.loads((supply / "model-supply.json").read_bytes())
+        if (dlp_metrics["denied_with_mock_call"] != 0
+                or not all(row["decision"] == row["expected_decision"] for row in dlp_cases["detector"])
+                or not all(row["decision"] == "DENY" for row in dlp_cases["policy"])):
+            raise ValueError("DLP release preflight failed")
+        if model["rollback_verified"] is not True or model["production_authorized"] is not False:
+            raise ValueError("Model provenance release preflight failed")
+        return {"dlp_revision": DLP_REVISION, "dlp_cases": dlp_metrics["attempts"], "dlp_metrics_sha256": digest(dlp_metrics),
+                "denied_with_mock_call": dlp_metrics["denied_with_mock_call"],
+                "model_supply_revision": model["code_revision"], "model_rollback_verified": model["rollback_verified"],
+                "rag_revision": model["rag"]["revision"], "model_supply_sha256": digest(model),
+                "scope": "executed release fixtures and pinned RAG source validation"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mcp-checkout", required=True, type=Path)
+    parser.add_argument("--dlp-checkout", required=True, type=Path)
+    parser.add_argument("--supply-checkout", required=True, type=Path)
+    parser.add_argument("--rag-checkout", required=True, type=Path)
     parser.add_argument("--ledger", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if args.ledger.exists():
         parser.error("use a new SQLite ledger for each rehearsal")
-    report = exercise(Platform(load_identity(args.mcp_checkout), args.ledger))
+    preflight = release_preflight(args.dlp_checkout, args.supply_checkout, args.rag_checkout)
+    report = {"release_preflight": preflight, **exercise(Platform(load_identity(args.mcp_checkout), args.ledger))}
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(report, stream, indent=2)
         stream.write("\n")

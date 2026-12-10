@@ -25,9 +25,26 @@ jobs:
           ref: a1652fd5c2e9019cf170885f142ea22fdd5e6926
           path: _gateway_identity
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ff897fab8a8b42a6287b269b5cf07adda39f7276
+          path: _gateway_dlp
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 63e952eb39a61920387a4a54dece3c200f15668a
+          path: _gateway_supply
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: SushiBear21/secure-enterprise-rag
+          ref: 6b45c18fa58b498b3b1714529cfded8b5bc5648b
+          path: _gateway_rag
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
       - name: Run offline gateway and HTTP identity regression
         run: |
           python -m unittest discover -s tests -p 'test_model_gateway.py' -v
@@ -35,7 +52,7 @@ jobs:
       - name: Export sanitized synthetic evidence
         run: |
           mkdir -p artifacts
-          python -m gateway.platform --mcp-checkout "$GATEWAY_MCP_CHECKOUT" --ledger "$RUNNER_TEMP/gateway.sqlite" --output artifacts/gateway-evidence.json
+          python -m gateway.platform --mcp-checkout "$GATEWAY_MCP_CHECKOUT" --dlp-checkout _gateway_dlp --supply-checkout _gateway_supply --rag-checkout _gateway_rag --ledger "$RUNNER_TEMP/gateway.sqlite" --output artifacts/gateway-evidence.json
           sha256sum artifacts/gateway-evidence.json | tee artifacts/SHA256SUMS
           printf '%s\n' "$GITHUB_SHA" > artifacts/CHECKED_OUT_SHA
       - uses: actions/upload-artifact@v4
