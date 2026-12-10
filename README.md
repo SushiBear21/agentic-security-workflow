@@ -11,6 +11,7 @@ Start with the [portfolio overview](PORTFOLIO.md) for all four repositories or t
 | --- | --- |
 | Security program delivery | [Control Tower](docs/control-tower.md) and [delivery case study](docs/portfolio/ai-program-delivery-case-study.md) |
 | Deployment engineering | [Container, approval and rollback workflow](docs/portfolio/deployment-automation.md) |
+| Commercial SaaS rollout | [Adoption, SLOs and rollback rehearsal](docs/portfolio/commercial-saas-delivery.md) |
 | Federal control evidence | [Synthetic SSP](docs/portfolio/synthetic-ssp.md), [POA&M](docs/portfolio/poam.json), [monitoring](docs/portfolio/continuous-monitoring.md) |
 | Measured AI quality | [Blocked evaluation decision](docs/p4-final-results.md) |
 | Verification | [Latest implementation validation](docs/portfolio/completion-validation.md) and [CI runs](https://github.com/SushiBear21/agentic-security-workflow/actions) |

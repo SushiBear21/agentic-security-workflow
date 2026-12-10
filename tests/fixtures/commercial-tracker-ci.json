@@ -1,0 +1,41 @@
+[
+  {
+    "run_id": 44249673451,
+    "job_id": 134616978037,
+    "checkout": "169514827e1320f6418d9a16b360e7eef2ad84d5",
+    "started": "2026-11-18T06:12:50.5792207Z",
+    "finished": "2026-11-18T06:14:09.2416064Z",
+    "acceptance_passed": true,
+    "observed_outcomes": [
+      "eligible_for_review",
+      "blocked",
+      "eligible_for_review"
+    ]
+  },
+  {
+    "run_id": 44917825871,
+    "job_id": 136887121343,
+    "checkout": "b8287ee9ce568bda66f0e5c7af65b173a769b59a",
+    "started": "2026-11-21T15:11:15.2405081Z",
+    "finished": "2026-11-21T15:12:40.3524518Z",
+    "acceptance_passed": true,
+    "observed_outcomes": [
+      "eligible_for_review",
+      "blocked",
+      "eligible_for_review"
+    ]
+  },
+  {
+    "run_id": 48603744124,
+    "job_id": 149356811887,
+    "checkout": "fb3082051049f4fefc3ecfd17bff71838e839bfa",
+    "started": "2026-12-10T17:25:09.1350302Z",
+    "finished": "2026-12-10T17:28:00.4232260Z",
+    "acceptance_passed": true,
+    "observed_outcomes": [
+      "eligible_for_review",
+      "blocked",
+      "eligible_for_review"
+    ]
+  }
+]
