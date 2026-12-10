@@ -65,7 +65,7 @@ jobs:
         id: operating-evidence
         uses: actions/upload-artifact@v4
         with:
-          name: tracker-operating-evidence
+          name: tracker-operating-evidence-${{ github.run_attempt }}
           path: tracker-operating-evidence.json
           if-no-files-found: error
           retention-days: 90
@@ -73,9 +73,8 @@ jobs:
       - name: Download the uploaded receipt for verification
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ steps.operating-evidence.outputs.artifact-id }}
+          name: tracker-operating-evidence-${{ github.run_attempt }}
           path: downloaded-operating-evidence
-          merge-multiple: true
 
       - name: Verify downloaded bytes and publish a text copy
         run: |
