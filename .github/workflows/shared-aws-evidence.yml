@@ -1,0 +1,35 @@
+name: Shared AWS and ConMon evidence
+on:
+  pull_request:
+    paths:
+      - 'infra/landing-zone/**'
+      - 'tower/shared_aws_evidence.py'
+      - 'tower/fedramp_conmon.py'
+      - 'tower/portfolio_drills.py'
+      - 'tests/test_shared_aws_evidence.py'
+      - '.github/workflows/shared-aws-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exercise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_shared_aws_evidence.py -v
+      - run: python -m tower.shared_aws_evidence --output shared-aws-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-aws-evidence
+          path: shared-aws-evidence
+          if-no-files-found: error
+          retention-days: 30
