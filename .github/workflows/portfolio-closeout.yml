@@ -1,0 +1,66 @@
+name: Integrated portfolio closeout
+on:
+  pull_request:
+    paths: ['labs/**', 'Dockerfile.assurance', 'tests/test_integrated_assurance.py', '.github/workflows/portfolio-closeout.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 7a5e8b437659d095a06d47ae853793a22ff634f9
+          path: _closeout_audit
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: b96b2d325bc0b2fbdda2dedf4a277b206d06a000
+          path: _closeout_aws
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 0849a88be15bedb5a82b9ec87bd8da659a0b6a22
+          path: _closeout_executive
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: SushiBear21/secure-enterprise-rag
+          ref: 193d12e6c8ff194985d2c917e1d4a04b7f150e54
+          path: _closeout_rag
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_integrated_assurance.py -v
+      - name: Regenerate prior workstream evidence
+        run: |
+          mkdir evidence
+          (cd _closeout_aws && python -m tower.shared_aws_evidence --output ../evidence/aws)
+          (cd _closeout_audit && python -m tracker.saas_extension --shared-aws-index ../evidence/aws/shared-aws-index.json --output ../evidence/audit.json)
+          (cd _closeout_executive && python -m tower.executive_platform --output ../evidence/executive)
+          (cd _closeout_rag && python tests/security/test_defensive_evaluation.py --output ../evidence/rag.json)
+      - name: Generate combined release and risk decisions
+        run: |
+          python -m labs.portfolio_closeout --audit evidence/audit.json --executive evidence/executive/executive-report.json --conmon evidence/aws/shared-aws-index.json --rag evidence/rag.json --output evidence/closeout
+          (cd evidence/closeout && sha256sum -c SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > evidence/CHECKED_OUT_SHA
+      - name: Rehearse the packaged runtime with networking disabled
+        run: |
+          docker build -f Dockerfile.assurance -t assurance-fixture .
+          docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges assurance-fixture > evidence/container-runtime.json
+          python -c 'import json; assert all(json.load(open("evidence/container-runtime.json"))["gates"].values())'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integrated-portfolio-evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
