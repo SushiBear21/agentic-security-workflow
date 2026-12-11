@@ -1,0 +1,36 @@
+name: Five leadership portfolio exercises
+on:
+  pull_request:
+    paths:
+      - 'labs/**'
+      - 'tests/test_leadership_portfolio.py'
+      - '.github/workflows/leadership-portfolio.yml'
+      - 'docs/portfolio/leadership-labs.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-exercises:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_leadership_portfolio.py' -v
+      - name: Reproduce and verify all five evidence exports
+        run: |
+          python -m labs.leadership_portfolio --output leadership-evidence
+          (cd leadership-evidence && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leadership-portfolio-evidence
+          path: leadership-evidence/
+          if-no-files-found: error
+          retention-days: 30

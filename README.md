@@ -7,6 +7,8 @@
 Start with the [portfolio overview](PORTFOLIO.md) for all five projects or the
 [10-minute walkthrough](docs/portfolio/walkthrough.md) for a guided review.
 
+[Five leadership portfolio exercises](docs/portfolio/leadership-labs.md) cover practice management, Zero Trust, AI defense, acquisition, and OT governance.
+
 | Explore | Evidence |
 | --- | --- |
 | Security program delivery | [Control Tower](docs/control-tower.md) and [delivery case study](docs/portfolio/ai-program-delivery-case-study.md) |
