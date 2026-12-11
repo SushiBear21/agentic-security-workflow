@@ -1,14 +1,14 @@
 name: Integrated portfolio closeout
 on:
   pull_request:
-    paths: ['labs/**', 'Dockerfile.assurance', 'tests/test_integrated_assurance.py', '.github/workflows/portfolio-closeout.yml']
+    paths: ['labs/**', 'Dockerfile.assurance', 'tests/test_integrated_assurance.py', 'tests/test_architecture_program.py', '.github/workflows/portfolio-closeout.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       AWS_EC2_METADATA_DISABLED: "true"
     steps:
@@ -58,6 +58,21 @@ jobs:
           docker build -f Dockerfile.assurance -t assurance-fixture .
           docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges assurance-fixture > evidence/container-runtime.json
           python -c 'import json; assert all(json.load(open("evidence/container-runtime.json"))["gates"].values())'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+      - name: Verify the pinned reference deployment with mock AWS providers
+        working-directory: _closeout_aws/infra/landing-zone
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          terraform test -json > ../../../evidence/terraform-reference.jsonl
+      - name: Reperform assurance and export the program decision packet
+        run: |
+          python -m unittest discover -s tests -p test_architecture_program.py -v
+          python -m labs.architecture_program --evidence evidence --terraform evidence/terraform-reference.jsonl --output evidence/program
+          (cd evidence/program && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: integrated-portfolio-evidence
