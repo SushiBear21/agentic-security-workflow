@@ -1,0 +1,38 @@
+name: Local-model bounded execution
+on:
+  pull_request:
+    paths: ['labs/local_model_intake.py', 'labs/durable_agent.py', '.github/workflows/local-model-intake.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Fetch and verify public inference runner and model
+        run: |
+          mkdir model-runner
+          asset=llama-b13144-bin-ubuntu-x64.tar.gz
+          curl -fsSL --retry 2 https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/b13144 -o model-runner/release.json
+          hash=$(python -c 'import json, re, sys; data=json.load(open("model-runner/release.json")); value=next(a["digest"] for a in data["assets"] if a["name"] == sys.argv[1]); assert re.fullmatch("sha256:[0-9a-f]{64}", value); print(value[7:])' "$asset")
+          curl -fsSL --retry 2 "https://github.com/ggml-org/llama.cpp/releases/download/b13144/$asset" -o model-runner/llama.tar.gz
+          printf '%s  %s\n' "$hash" model-runner/llama.tar.gz | sha256sum -c -
+          tar -xzf model-runner/llama.tar.gz -C model-runner
+          curl -fsSL --retry 2 https://huggingface.co/ggml-org/tiny-llamas/resolve/main/stories15M-q4_0.gguf -o model-runner/model.gguf
+      - name: Run one actual CPU completion and verify no unapproved effect
+        run: |
+          binary=$(find model-runner -name llama-completion -type f -print -quit)
+          test -n "$binary"
+          python -m labs.local_model_intake --binary "$binary" --model model-runner/model.gguf --output local-model-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-model-boundary-evidence
+          path: local-model-evidence.json
+          if-no-files-found: error
