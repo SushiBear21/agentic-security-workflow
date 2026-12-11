@@ -4,6 +4,7 @@ on:
     paths:
       - 'labs/**'
       - 'tests/test_leadership_portfolio.py'
+      - 'tests/test_leadership_acceptance.py'
       - '.github/workflows/leadership-portfolio.yml'
       - 'docs/portfolio/leadership-labs.md'
   workflow_dispatch:
@@ -12,12 +13,18 @@ permissions:
 jobs:
   offline-exercises:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       AWS_EC2_METADATA_DISABLED: "true"
     steps:
       - uses: actions/checkout@v6
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: SushiBear21/secure-enterprise-rag
+          ref: 193d12e6c8ff194985d2c917e1d4a04b7f150e54
+          path: _leadership_rag
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -28,9 +35,19 @@ jobs:
         run: |
           python -m labs.leadership_portfolio --output leadership-evidence
           (cd leadership-evidence && sha256sum -c SHA256SUMS)
+      - name: Reperform cross-repo RAG boundary and all five acceptance checks
+        run: |
+          python -m unittest discover -s tests -p test_leadership_acceptance.py -v
+          (cd _leadership_rag && python -m unittest discover -s tests/security -v)
+          python _leadership_rag/tests/security/test_defensive_evaluation.py --output rag-evaluation.json
+          python -m labs.leadership_acceptance --rag rag-evaluation.json --output leadership-acceptance
+          (cd leadership-acceptance && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: leadership-portfolio-evidence
-          path: leadership-evidence/
+          path: |
+            leadership-evidence/
+            leadership-acceptance/
+            rag-evaluation.json
           if-no-files-found: error
           retention-days: 30
