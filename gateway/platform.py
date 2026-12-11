@@ -253,7 +253,7 @@ def exercise(platform):
         thread.join()
 
 
-def release_preflight(dlp_source, supply_source, rag_source):
+def release_preflight(dlp_source, supply_source, rag_source, *, evidence_dir=None):
     dlp_source = assert_checkout(dlp_source, DLP_REVISION)
     supply_source = assert_checkout(supply_source, SUPPLY_REVISION)
     with TemporaryDirectory() as work:
@@ -273,6 +273,10 @@ def release_preflight(dlp_source, supply_source, rag_source):
             raise ValueError("DLP release preflight failed")
         if model["rollback_verified"] is not True or model["production_authorized"] is not False:
             raise ValueError("Model provenance release preflight failed")
+        if evidence_dir is not None:
+            evidence_dir.mkdir(parents=True, exist_ok=False)
+            for name in ("model-supply.json", "model-sbom.json"):
+                (evidence_dir / name).write_bytes((supply / name).read_bytes())
         return {"dlp_revision": DLP_REVISION, "dlp_cases": dlp_metrics["attempts"], "dlp_metrics_sha256": digest(dlp_metrics),
                 "denied_with_mock_call": dlp_metrics["denied_with_mock_call"],
                 "model_supply_revision": model["code_revision"], "model_rollback_verified": model["rollback_verified"],
