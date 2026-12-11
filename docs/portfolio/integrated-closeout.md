@@ -20,3 +20,9 @@ docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL assurance
 The integrated workflow regenerates the exact pinned source bundles and publishes them alongside the derived reports. These controls exercise application authorization and safe provider-contract fixtures. Enterprise model performance, real collaborative agent behavior, workload federation, formal independent attestations, write-once custody, audited operating history and authorization are pending. The optional PQC rollout plans should validate hybrid protocol interoperability with approved implementations before migration. The scope preserves the existing spending constraints.
 
 The local-model workflow runs one real CPU inference with checksum-checked TinyStories weights on a benign input. The response passes through a strict proposal parser and can only create a pending record. The receipt retains response and runner digests, elapsed time and effect count. This small model exercises the integration boundary. Production model coverage and human acceptance remain pending.
+
+## Architecture review, procurement, and investment portfolio projects
+
+- [AI threat model and architecture review](ai-threat-model-review.md)
+- [AI vendor risk and procurement package](ai-vendor-risk-procurement.md)
+- [Enterprise AI security maturity and investment strategy](ai-security-maturity-investment.md)
