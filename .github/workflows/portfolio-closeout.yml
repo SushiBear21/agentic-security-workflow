@@ -1,7 +1,7 @@
 name: Integrated portfolio closeout
 on:
   pull_request:
-    paths: ['labs/**', 'Dockerfile.assurance', 'tests/test_integrated_assurance.py', 'tests/test_architecture_program.py', '.github/workflows/portfolio-closeout.yml']
+    paths: ['labs/**', 'Dockerfile.assurance', 'tests/test_integrated_assurance.py', 'tests/test_architecture_program.py', 'tests/test_program_operating_evidence.py', 'infra/staging-budget/**', '.github/workflows/portfolio-closeout.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,27 @@ jobs:
           repository: SushiBear21/secure-enterprise-rag
           ref: 193d12e6c8ff194985d2c917e1d4a04b7f150e54
           path: _closeout_rag
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ac9a1d56d471a56a9bfb218f485867640499cb56
+          path: _closeout_delivery
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 8fea560a026c5e9c738d2bdf4b628cf03b8a968b
+          path: _closeout_practice
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: f5a377397f7750e914f20c98dd471fa01932e569
+          path: _closeout_incident
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: SushiBear21/aws-security-response-lab
+          ref: 7018def69bf97feda639e76cfc880e4f92f8b0f0
+          path: _closeout_endpoint
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -73,6 +94,21 @@ jobs:
           python -m unittest discover -s tests -p test_architecture_program.py -v
           python -m labs.architecture_program --evidence evidence --terraform evidence/terraform-reference.jsonl --output evidence/program
           (cd evidence/program && sha256sum -c SHA256SUMS)
+      - name: Verify the staging budget with a mock AWS provider
+        working-directory: infra/staging-budget
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          terraform test -json > ../../evidence/terraform-budget.jsonl
+      - name: Test and publish the six-workstream operating review
+        run: |
+          python -m unittest discover -s tests -p test_program_operating_evidence.py -v
+          python -m unittest discover -s tests -p test_deploy.py -v
+          (cd _closeout_practice && python -c 'import json; from labs.practice_director import build; print(json.dumps(build()))') > evidence/practice-source.json
+          (cd _closeout_incident && python -m tower.combined_incident --endpoint-checkout ../_closeout_endpoint --output ../evidence/soc-recovery-source.json)
+          python -m labs.program_operating_evidence --evidence evidence --ci-jobs _closeout_delivery/tests/fixtures/commercial-tracker-ci.json --jira-demo tests/fixtures/program-jira-demo.json --soc-source _closeout_practice/tower/detection_maturity.py --practice evidence/practice-source.json --output evidence/operating-review
+          (cd evidence/operating-review && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: integrated-portfolio-evidence

@@ -1,0 +1,36 @@
+{
+  "isLast": true,
+  "issues": [
+    {
+      "key": "LAB-17",
+      "fields": {
+        "status": {
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "issuelinks": [
+          {
+            "type": {
+              "name": "Blocks"
+            },
+            "inwardIssue": {
+              "key": "LAB-18"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "LAB-18",
+      "fields": {
+        "status": {
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "issuelinks": []
+      }
+    }
+  ]
+}
