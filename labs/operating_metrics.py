@@ -113,9 +113,20 @@ def practice(report):
 
 
 def adoption(executive, transformation):
+    baseline = executive["transformation"]
+    options = []
+    for row in transformation["options"]:
+        annual_budget = row["annual_operating_usd"] + row["one_time_transition_usd"]
+        net = row["annual_net_cash_assumption_usd"] - row["one_time_transition_usd"]
+        options.append({**row, "first_year_net_cash_scenario_usd": round(net, 2),
+                        "first_year_cash_roi_fraction": round(net / annual_budget, 4)})
     return {"measured_machine_runtime": executive["productivity_lab"],
-            "synthetic_business_scenarios": transformation["options"],
+            "synthetic_business_scenarios": options,
             "synthetic_adoption": transformation["synthetic_cohort"],
+            "synthetic_readiness": {"maturity": baseline["maturity"],
+                                    "maturity_scale": baseline["maturity_levels"],
+                                    "training": baseline["training"],
+                                    "enablement_plan": baseline["enablement_plan"]},
             "decision": transformation["recommendation"], "change_plan": transformation["change_plan"],
             "realized_cash_savings_usd": None, "business_signoff": "pending",
             "sources": {"executive_sha256": digest(executive), "transformation_sha256": digest(transformation)}}

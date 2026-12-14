@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 
+from app.workflow import digest
 from labs.architecture_program import test_summary
 from labs.delivery_evidence import ci_metrics, delivery_performance, jira_dependencies, release
 from labs.operating_metrics import adoption, practice, soc
@@ -54,6 +55,17 @@ def build(args):
                                    read(evidence / "closeout/transformation.json")),
         "practice": practice(read(args.practice)),
     }
+    recovery = read(evidence / "soc-recovery-source.json")
+    if digest(recovery["record"]) != recovery["sha256"]:
+        raise ValueError("SOC recovery evidence digest mismatch")
+    recovery_record = recovery["record"]
+    result["soc"]["endpoint_recovery_rehearsal"] = {
+        "source_sha256": recovery["sha256"], "source_revision": recovery_record["model_revision"],
+        "scope": recovery_record["scope"],
+        "detection_to_containment_seconds": recovery_record["detection_to_containment_seconds"],
+        "containment_to_validated_recovery_seconds": recovery_record["containment_to_validated_recovery_seconds"],
+        "incident_review": recovery_record["post_incident_review"],
+    }
     if not all(runtime["gates"].values()):
         raise ValueError("Offline release runtime gates failed")
     return result
@@ -62,6 +74,18 @@ def build(args):
 def dashboard(records):
     p, g, d, s, t, f = (records[key] for key in
                         ("platform", "governance", "delivery", "soc", "transformation", "practice"))
+    dora_lines = [d["dora"]["status"]]
+    labels = {"deployment_frequency_per_week": "Deployments per week",
+              "median_change_lead_seconds": "Median change lead time (s)",
+              "median_failed_deployment_recovery_seconds": "Median failed deployment recovery (s)",
+              "change_fail_rate": "Change fail rate",
+              "deployment_rework_rate": "Deployment rework rate"}
+    for key, value in (d["dora"]["metrics"] or {}).items():
+        observed = "unavailable" if value is None else (
+            f"{value:.1%}" if key.endswith("_rate") else f"{value:.2f}")
+        dora_lines.append(f"{labels[key]} · {observed}")
+    detected = "unavailable" if s["mttd_us"] is None else f"{s['mttd_us']:.2f} µs"
+    responded = "unavailable" if s["mttr_us"] is None else f"{s['mttr_us']:.2f} µs"
     sections = (
         ("platform", "Production AI security platform", [
             p["deployment_status"], f"{sum(p['runtime_gates'].values())} packaged runtime gates passed"]),
@@ -71,10 +95,10 @@ def dashboard(records):
         ("delivery", "Enterprise program delivery", [
             f"{d['ci']['observed_jobs']} measured GitHub Actions jobs; median {d['ci']['median_seconds']:.2f} s",
             f"Release decision: {d['release']['decision']}. Jira source: {d['jira_source']}.",
-            *d["release"]["open_gates"], d["dora"]["status"]]),
+            *d["release"]["open_gates"], *dora_lines]),
         ("soc", "AI SOC and detection lab", [
             f"{s['events']} observed synthetic events; false-positive rate {s['false_positive_rate']:.1%}",
-            f"Mean detection: {s['mttd_us']} µs; mean validated response: {s['mttr_us']} µs",
+            f"Mean detection: {detected}; mean validated response: {responded}",
             f"Reviewer: {s['review_source']}"]),
         ("transformation", "AI transformation", [
             f"{t['measured_machine_runtime']['paired_runs']} measured machine-runtime trials",
@@ -124,7 +148,12 @@ def main():
                       "practice": {key: records["practice"][key] for key in
                                    ("annual_revenue_usd", "contribution_usd", "reconciliation_variance_usd")},
                       "paired_transformation_runs": records["transformation"]["measured_machine_runtime"]["paired_runs"],
-                      "control_mappings": len(records["governance"]["controls"])}))
+                      "control_mappings": len(records["governance"]["controls"]),
+                      "audit_findings": len(records["governance"]["remediation"]),
+                      "budget_tests": records["platform"]["terraform_budget"],
+                      "landing_zone_tests": records["platform"]["terraform_landing_zone"],
+                      "endpoint_recovery_seconds": records["soc"]["endpoint_recovery_rehearsal"]
+                                                         ["containment_to_validated_recovery_seconds"]}))
 
 
 if __name__ == "__main__":
