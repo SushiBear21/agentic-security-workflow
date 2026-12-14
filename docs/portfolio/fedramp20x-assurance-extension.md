@@ -31,3 +31,9 @@ CI optionally links the integrity-checked shared AWS and ConMon index from the p
 - Assess the hypothetical AI gateway change and obtain an actual security and authorizing-official decision. The IL5/IL6 roadmap remains conceptual.
 
 No AWS resources were provisioned.
+
+## Automated freshness monitoring
+
+Run the CLI with `--monitoring-demo --as-of now` and a new output directory to generate the monitoring packet. The demo exercises five current passing indicators, one current failed indicator, one stale indicator and one missing indicator. A prior failed network check remains open after its current retest, yielding four POA&M items overall. The report records each indicator's evidence age, last observation, owner, and daily UTC cutoff. For a separately captured set of synthetic observations, use `--observations path.json --as-of now`.
+
+The pull-request workflow generates and validates all three packets against the pinned official NIST OSCAL component definition and FedRAMP SDR schemas. The daily GitHub Actions schedule becomes active when this workflow is on the default branch. The scheduled exercise uses synthetic observations and keeps the deployment gate blocked.

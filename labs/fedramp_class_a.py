@@ -1,7 +1,7 @@
 """Build and schema-validate a synthetic FedRAMP 20x Class A review packet."""
 import argparse
-from collections import defaultdict
-from datetime import timedelta, timezone
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
@@ -66,6 +66,20 @@ def demo_observations(as_of):
     return rows
 
 
+def monitoring_observations(as_of):
+    """Exercise missing, stale, failed and passing states in one monitoring cycle."""
+    rows = []
+    for envelope in demo_observations(as_of):
+        record = envelope["record"]
+        current = date(record["observed_at"]).date() == as_of.date()
+        if record["ksi"] == "KSI-IAM-AAM" or (record["ksi"] == "KSI-SVC-SIN" and current):
+            continue
+        if record["ksi"] == "KSI-IAM-SNU" and current:
+            record["checks"]["expired_credential_denied"] = False
+        rows.append({"record": record, "sha256": sha(record)})
+    return rows
+
+
 def history(readings, cutoff, window):
     in_window = [readings[day] for index in range(window)
                  if (day := cutoff - timedelta(days=index)) in readings]
@@ -100,10 +114,18 @@ def build_report(as_of, evidence, aws_index=None):
         latest, latest_sha = observations.get(day, (None, None))
         failed = [(d, entry) for d, entry in observations.items()
                   if not all(entry[0]["checks"].values())]
-        status = "missing" if latest is None else "fixture_pass" if all(latest["checks"].values()) else "failed"
+        most_recent = observations[max(observations)][0] if observations else None
+        age = (as_of - date(most_recent["observed_at"])).total_seconds() if most_recent else None
+        if latest is None:
+            status = "stale" if most_recent else "missing"
+        else:
+            status = "fixture_pass" if all(latest["checks"].values()) else "failed"
         rows.append({
             "id": key, "selection": selection, "owner": owner, "objective": objective,
             "checks": list(checks), "status": status, "latest": latest, "latest_sha256": latest_sha,
+            "freshness": {"rule": "observation required on the current UTC day",
+                          "age_seconds": age, "fresh": latest is not None,
+                          "last_observed_at": most_recent["observed_at"] if most_recent else None},
             "history": {str(days): history(observations, day, days) for days in (30, 365)},
             "independent_verification": "pending",
         })
@@ -115,7 +137,12 @@ def build_report(as_of, evidence, aws_index=None):
                           "result": "fixture_pass", "closure": "pending_review"}
             poam.append({
                 "id": "LAB-" + key, "ksi": key, "owner": owner,
-                "finding": "Prior fixture check failed" if baseline is not None else "Current fixture evidence missing",
+                "finding": {
+                    "fixture_pass": "Prior fixture check failed",
+                    "failed": "Current fixture check failed",
+                    "stale": "Latest observation predates the current UTC day",
+                    "missing": "Current fixture evidence missing",
+                }[status],
                 "risk": objective + " remains unverified",
                 "due": (day + timedelta(days=14)).isoformat(),
                 "action": "Capture or correct and retest both checks",
@@ -125,6 +152,7 @@ def build_report(as_of, evidence, aws_index=None):
     change = run(as_of=as_of)["significant_change"]
     return {
         "scope": "synthetic 20x Class A review packet", "as_of": as_of.isoformat(),
+        "monitoring_counts": dict(sorted(Counter(row["status"] for row in rows).items())),
         "ksi_matrix": rows, "poam": poam, "shared_aws_index": shared_reference(aws_index),
         "gate": "BLOCKED", "independent_verification": "pending",
         "authorized": False, "significant_change": change,
@@ -201,7 +229,8 @@ def export(output, schema_dir, report):
         "schema-validation.json": {
             "scope": "JSON Schema, including registered format checks",
             "validated": {name: {"document_sha256": sha(payload),
-                                "schema_sha256": SCHEMAS[name]["sha256"]}
+                                "schema_sha256": SCHEMAS[name]["sha256"],
+                                "schema_url": SCHEMAS[name]["url"]}
                           for name, payload in payloads.items()},
             "sdr_common_definitions_sha256": SCHEMAS["common"]["sha256"],
             "independent_verification": "pending",
@@ -217,24 +246,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schema-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--as-of", default=AS_OF)
+    parser.add_argument("--as-of", default=AS_OF, help="ISO timestamp or now")
     parser.add_argument("--aws-index", type=Path)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--observations", type=Path)
     source.add_argument("--demo", action="store_true")
+    source.add_argument("--monitoring-demo", action="store_true", help="Mix all four monitoring states")
     args = parser.parse_args()
-    as_of = date(args.as_of)
+    as_of = datetime.now(timezone.utc) if args.as_of == "now" else date(args.as_of)
     observations = []
     if args.observations:
         observations = json.loads(args.observations.read_text(encoding="utf-8"))
     elif args.demo:
         observations = demo_observations(as_of)
+    elif args.monitoring_demo:
+        observations = monitoring_observations(as_of)
     aws_index = json.loads(args.aws_index.read_text(encoding="utf-8")) if args.aws_index else None
     report = build_report(as_of, observations, aws_index)
     export(args.output, args.schema_dir, report)
     print(json.dumps({"gate": report["gate"], "indicators": len(report["ksi_matrix"]),
                       "current_fixture_pass": sum(r["status"] == "fixture_pass" for r in report["ksi_matrix"]),
-                      "poam": len(report["poam"]), "schemas_validated": ["sdr", "oscal"]}))
+                      "monitoring_counts": report["monitoring_counts"], "poam": len(report["poam"]), "schemas_validated": ["sdr", "oscal"]}))
 
 
 if __name__ == "__main__":

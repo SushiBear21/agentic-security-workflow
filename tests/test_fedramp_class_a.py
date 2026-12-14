@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from labs.fedramp20x_assurance import date, sha
-from labs.fedramp_class_a import AS_OF, build_report, demo_observations, export, sdr_document
+from labs.fedramp_class_a import AS_OF, build_report, demo_observations, export, monitoring_observations, sdr_document
 from labs.fedramp_schemas import checked_bytes, validators
 from labs.governance_crosswalk import build, oscal_component
 
@@ -51,6 +51,18 @@ class ClassAReportTests(unittest.TestCase):
         ):
             with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
                 build_report(NOW, evidence)
+
+    def test_monitor_distinguishes_stale_missing_failed_and_retested(self):
+        report = build_report(NOW, monitoring_observations(NOW))
+        self.assertEqual(report["monitoring_counts"], {
+            "stale": 1, "missing": 1, "failed": 1, "fixture_pass": 5,
+        })
+        rows = {row["status"]: row for row in report["ksi_matrix"]}
+        self.assertEqual(rows["stale"]["freshness"]["age_seconds"], 86400)
+        self.assertIsNone(rows["missing"]["freshness"]["age_seconds"])
+        self.assertTrue(rows["failed"]["freshness"]["fresh"])
+        self.assertEqual(len(report["poam"]), 4)
+        self.assertEqual(report["gate"], "BLOCKED")
 
     def test_wrong_schema_bytes_block_validation(self):
         for key in ("sdr", "common", "oscal"):

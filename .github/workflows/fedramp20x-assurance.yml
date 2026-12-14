@@ -7,6 +7,8 @@ on:
       - 'labs/requirements-fedramp.txt'
       - 'tests/test_fedramp*.py'
       - '.github/workflows/fedramp20x-assurance.yml'
+  schedule:
+    - cron: '17 13 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,10 +45,11 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_fedramp*.py' -v
           python -m unittest discover -s tests -p 'test_governance_crosswalk.py' -v
-      - name: Export and hash both review packets
+      - name: Export and hash three review packets
         run: |
           python -m labs.fedramp_class_a --schema-dir "$FEDRAMP_SCHEMA_DIR" --output fedramp20x-export/missing --aws-index "$FEDRAMP_SHARED_AWS_INDEX"
           python -m labs.fedramp_class_a --schema-dir "$FEDRAMP_SCHEMA_DIR" --output fedramp20x-export/retest --aws-index "$FEDRAMP_SHARED_AWS_INDEX" --demo
+          python -m labs.fedramp_class_a --schema-dir "$FEDRAMP_SCHEMA_DIR" --output fedramp20x-export/monitoring --aws-index "$FEDRAMP_SHARED_AWS_INDEX" --monitoring-demo --as-of now
           cd fedramp20x-export
           sha256sum */*.json */*.md > SHA256SUMS
           sha256sum --check SHA256SUMS
