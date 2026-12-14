@@ -1,0 +1,34 @@
+name: Synthetic Governance and KSI Crosswalk
+on:
+  push:
+    branches: [portfolio/governance-fedramp20x-20261204]
+  pull_request:
+    paths:
+      - 'labs/governance_crosswalk.py'
+      - 'tests/test_governance_crosswalk.py'
+      - '.github/workflows/synthetic-governance-ksi.yml'
+  workflow_dispatch:
+jobs:
+  synthetic-governance:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run eight negative and positive regression tests
+        run: python -m unittest discover -s tests -p 'test_governance_crosswalk.py' -v
+      - name: Export synthetic evidence and verify JSON
+        run: |
+          python -m labs.governance_crosswalk --output-dir governance-export
+          python -m json.tool governance-export/management-report.json >/dev/null
+          python -m json.tool governance-export/oscal-component-draft.json >/dev/null
+          sha256sum governance-export/*.json > governance-export/SHA256SUMS
+          printf '%s\n' "${GITHUB_SHA}" > governance-export/CHECKED_OUT_SHA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-governance-ksi-evidence
+          path: governance-export/
+          retention-days: 30
