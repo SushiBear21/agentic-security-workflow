@@ -11,9 +11,11 @@ from app.workflow import digest
 from gateway.platform import Platform, assert_checkout, exercise as exercise_gateway, load_identity, release_preflight
 from labs.assurance_signing import key_id
 from labs.forensic_evidence import package, validate
-from labs.model_release_assurance import admit, build
+from labs.defensive_mcp_regression import evaluate as evaluate_delegation
+from labs.model_release_assurance import admit_artifacts, build
 from labs.pqc_migration import compatibility, plan
 from labs.workload_assurance import exercise as exercise_workload
+from p4_regression import evaluate as evaluate_context
 
 INCIDENT_REVISION = "f5a377397f7750e914f20c98dd471fa01932e569"
 SCAN_GROUPS = ("gateway", "rag", "lab")
@@ -85,9 +87,18 @@ def run(args):
                 "ai_bom": read(source / "model-sbom.json"), "dependency_scan": scan, "source_revision": revision}
     builder, reviewer, custody = (Ed25519PrivateKey.generate() for _ in range(3))
     signed = build(preflight, expected["model_evidence"], expected["ai_bom"], scan, revision, builder, reviewer)
-    decision = admit(signed, expected, builder.public_key(), reviewer.public_key())
+    bundle = args.model.resolve() / "tests/fixtures/model_supply/candidate"
+    decision, verified = admit_artifacts(signed, expected, builder.public_key(), reviewer.public_key(), bundle)
+    artifact_output = source / "verified-artifacts"
+    artifact_output.mkdir()
+    for name, raw in verified.items():
+        (artifact_output / name).write_bytes(raw)
     module = load_identity(args.identity)
     workload = exercise_workload(module)
+    mcp_regression = evaluate_delegation(module)
+    context = evaluate_context(read(Path(__file__).resolve().parents[1] / "tests/fixtures/p4-regression-v1.json"))
+    if context["passed"] != context["total"] or context["model_calls"]:
+        raise ValueError("Offline context regression failed")
     gateway = exercise_gateway(Platform(module, args.ledger.resolve()))
     incident_source = assert_checkout(args.incident, INCIDENT_REVISION)
     subprocess.run([sys.executable, "-B", "-m", "tower.combined_incident", "--endpoint-checkout",
@@ -100,6 +111,7 @@ def run(args):
     payloads = {
         "model-release.json": {"signed": signed, "decision": decision, "preflight": preflight},
         "dependency-scan.json": scan, "identity.json": workload, "gateway-loopback.json": gateway,
+        "mcp-regression.json": mcp_regression, "context-regression.json": context,
         "investigation.json": investigation, "pqc-migration.json": pqc,
         "public-keys.json": {role: {"sha256": key_id(key), "raw_hex": key.public_bytes_raw().hex()}
                              for role, key in keys.items()},
@@ -113,6 +125,12 @@ def run(args):
                      for file in sorted(output.rglob("*")) if file.is_file())
     (output / "SHA256SUMS").write_text(hashes, encoding="ascii")
     print(json.dumps({"scanned_package_entries": len(scan["scanned_dependencies"]),
+                      "verified_model_artifacts": len(verified),
+                      "context_regression_passed": context["passed"],
+                      "context_regression_total": context["total"],
+                      "mcp_regression_cases": mcp_regression["cases"],
+                      "mcp_unauthorized_allows": mcp_regression["unauthorized_allows"],
+                      "mcp_false_denials": mcp_regression["false_denials"],
                       "identity_cases": len(workload["cases"]), "gateway_requests": gateway["requests"],
                       "forensic_chain_entries": len(investigation["chain"]),
                       "pqc_checks": len(pqc["measured_primitive_compatibility"]["checks"]),
