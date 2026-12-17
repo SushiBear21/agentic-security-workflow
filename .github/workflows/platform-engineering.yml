@@ -1,0 +1,73 @@
+name: AI platform engineering portfolio
+on:
+  pull_request:
+    paths:
+      - 'labs/platform_*.py'
+      - 'labs/kube_rehearsal.py'
+      - 'infra/kubernetes/**'
+      - 'infra/azure/**'
+      - '.github/workflows/platform-engineering.yml'
+  schedule:
+    - cron: '48 13 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 8fea560a026c5e9c738d2bdf4b628cf03b8a968b
+          path: _ot-reference
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Prepare local crypto and evidence
+        run: |
+          python -m pip install -r labs/security-assurance-requirements.txt
+          mkdir evidence
+          (cd _ot-reference && python -c 'import json; from labs.ot_governance import program; print(json.dumps(program()))') > evidence/ot-source.json
+      - uses: helm/kind-action@v1.12.0
+        with:
+          version: v0.27.0
+          cluster_name: portfolio-platform
+          wait: 120s
+      - name: Build and run the workload without a provider connection
+        run: |
+          docker build -f Dockerfile.assurance -t portfolio-assurance:offline .
+          docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges portfolio-assurance:offline > evidence/disconnected-runtime.json
+          python -c 'import json; assert all(json.load(open("evidence/disconnected-runtime.json"))["gates"].values())'
+          kind load docker-image portfolio-assurance:offline --name portfolio-platform
+      - name: Verify restricted admission and runtime in Kubernetes
+        run: |
+          kubectl run network-target --image=portfolio-assurance:offline --image-pull-policy=Never --restart=Never --command -- python -m http.server 8080 --directory /tmp
+          kubectl run network-control --image=portfolio-assurance:offline --image-pull-policy=Never --restart=Never --command -- python -c 'import time; time.sleep(180)'
+          kubectl wait --for=condition=ready pod/network-target pod/network-control --timeout=45s
+          probe_ip="$(kubectl get pod/network-target -o jsonpath='{.status.podIP}')"
+          kubectl exec network-control -- python -c 'import socket,sys; socket.create_connection((sys.argv[1], 8080), timeout=3).close()' "$probe_ip"
+          kubectl create namespace ai-workload-lab
+          kubectl -n ai-workload-lab create configmap assurance-network --from-literal="target=$probe_ip"
+          kubectl -n ai-workload-lab create secret generic assurance-fixture --from-literal=credential=synthetic-fixture
+          kubectl apply -f infra/kubernetes/offline-assurance.json
+          kubectl -n ai-workload-lab wait --for=condition=complete job/offline-ai-assurance --timeout=120s
+          kubectl -n ai-workload-lab logs job/offline-ai-assurance > evidence/kubernetes.json
+          kubectl -n ai-workload-lab get networkpolicy default-deny -o json > evidence/network-policy.json
+      - name: Run the other projects and verify the review evidence
+        run: |
+          python -m labs.platform_engineering --kube-report evidence/kubernetes.json --ot-source evidence/ot-source.json --output evidence/review
+          kubectl apply --dry-run=server -f evidence/review/gpu-job.json
+          (cd evidence/review && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-engineering-evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
