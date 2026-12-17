@@ -14,6 +14,10 @@ Run the [platform extensions workflow](../../.github/workflows/platform-engineer
 | Post-quantum cryptography | ML-KEM-768, ML-DSA-65 and AES-GCM encrypt and verify an inert evidence envelope. Altered data and the wrong recipient were exercised. | Protocol interoperability, cryptographic design review, key custody and module validation. |
 | Open-source contribution | The standalone evaluator now fails on response, source count or model-call regressions and keeps a failure receipt. [RAG contribution](https://github.com/SushiBear21/secure-enterprise-rag/pull/9) | Independent maintainer review, acceptance and recognition. |
 
+## Import a posture snapshot
+
+Supply normalized inventory files to the evidence runner with `--ai-snapshot` or `--cloud-snapshot`. Each file contains `source`, a timezone-aware `cutoff`, and arrays of `inventory` and `observations`. Inventory rows include asset `id`, `kind` and `owner`. Observations add `observed_at` and a `configuration` map of Boolean controls. Use the supported kind and control names in [the posture catalog](../../labs/platform_posture.py). Unregistered assets and incomplete, stale or failed controls block review eligibility. The runner hashes the supplied snapshot and records collection and independent validation separately.
+
 ## Customer workshop and decision
 
 The synthetic customer needs private data processing, a traceable release decision, and service recovery after corrupt local state. Confirm tenant boundaries, retention authority, reviewer roles and recovery targets in discovery. Walk through the architecture and agree on test ownership. Demonstrate an allowed tenant read, rejected cross-tenant access, a bad release rollback and measured backup recovery. Close the workshop with a disposition for each unmet requirement. The artifact records measured technical results separately from modeled business value. Real customer discovery and acceptance require a participating customer.

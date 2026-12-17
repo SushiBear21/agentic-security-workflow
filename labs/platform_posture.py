@@ -83,7 +83,12 @@ def fixture(rules):
                 values[next(iter(values))] = False
             observed.append({**asset, "configuration": values,
                              "observed_at": (cutoff - timedelta(hours=25 * index)).isoformat()})
+    discovered_kind = next(reversed(rules))
+    observed.append({"id": "ASSET-UNREGISTERED", "kind": discovered_kind, "observed_at": cutoff.isoformat(),
+                     "configuration": dict.fromkeys(rules[discovered_kind], True)})
     baseline = scan(observed, inventory, rules, cutoff)
+    if baseline["unregistered_assets"] != ["ASSET-UNREGISTERED"] or baseline["decision"] != "hold":
+        raise AssertionError("A newly discovered asset did not trigger review")
     control = baseline["findings"][0]
     plan = {"asset": control["asset"], "control": control["control"], "before_sha256": digest(observed[0])}
     approval = {"decision": "approve", "plan_sha256": digest(plan)}

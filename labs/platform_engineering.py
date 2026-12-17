@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from app.workflow import digest
 from labs.platform_data import events, tenancy
 from labs.platform_lifecycle import lifecycle, pqc_envelope, recovery
-from labs.platform_posture import AI_RULES, CLOUD_RULES, fixture
+from labs.platform_posture import AI_RULES, CLOUD_RULES, fixture, scan, timestamp
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -76,11 +76,26 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def posture(path, rules):
+    if path is None:
+        return fixture(rules)
+    snapshot = read(path)
+    if not snapshot["source"].strip():
+        raise ValueError("Record the source of the supplied inventory")
+    return {"scope": "operator-supplied snapshot", "source": snapshot["source"],
+            "source_sha256": digest(snapshot), "cutoff": snapshot["cutoff"],
+            "assessment": scan(snapshot["observations"], snapshot["inventory"],
+                               rules, timestamp(snapshot["cutoff"])),
+            "independent_validation": "pending"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--kube-report", type=Path, required=True)
     parser.add_argument("--ot-source", type=Path, required=True)
+    parser.add_argument("--ai-snapshot", type=Path)
+    parser.add_argument("--cloud-snapshot", type=Path)
     args = parser.parse_args()
     gpu_job = gpu_reference(read(ROOT / "infra/kubernetes/offline-assurance.json"))
     kube = read(args.kube_report)
@@ -89,7 +104,7 @@ def main():
     with TemporaryDirectory() as work:
         root = Path(work)
         signer = Ed25519PrivateKey.generate()
-        records = {"kubernetes-edge": kube, "ai-spm": fixture(AI_RULES), "cloud-spm": fixture(CLOUD_RULES),
+        records = {"kubernetes-edge": kube, "ai-spm": posture(args.ai_snapshot, AI_RULES), "cloud-spm": posture(args.cloud_snapshot, CLOUD_RULES),
                    "tenant-privacy": tenancy(root / "tenant.db", signer), "model-lifecycle": lifecycle(signer),
                    "resilience": recovery(root), "security-data": events(root / "events.db"),
                    "gpu-profile": {"measured_workload": "CPU fixture", "gpu_execution": "pending hardware", "manifest_sha256": digest(gpu_job),
@@ -108,8 +123,8 @@ def main():
     print(json.dumps({"tenant_privacy_checks": len(records["tenant-privacy"]["checks"]),
                       "kubernetes_runtime_checks": len(kube["runtime_checks"]),
                       "kubernetes_application_checks": len(kube["application_checks"]),
-                      "ai_findings": len(records["ai-spm"]["baseline"]["findings"]),
-                      "cloud_findings": len(records["cloud-spm"]["baseline"]["findings"]),
+                      "ai_findings": len((records["ai-spm"].get("assessment") or records["ai-spm"]["baseline"])["findings"]),
+                      "cloud_findings": len((records["cloud-spm"].get("assessment") or records["cloud-spm"]["baseline"])["findings"]),
                       "recovery": records["resilience"], "security_events": records["security-data"]["stored"],
                       "duplicate_deliveries": records["security-data"]["duplicate_deliveries"],
                       "customer_checks": records["customer-proof-of-value"]["technical_demonstration"],
