@@ -1,5 +1,6 @@
 """Exercise tenant access, privacy enforcement and sanitized security event ingestion."""
 
+from collections import Counter
 from contextlib import closing
 import json
 import re
@@ -130,5 +131,5 @@ def events(path):
     if "restricted fixture data" in json.dumps(otlp):
         raise ValueError("Unexpected event content exported")
     return {"scope": "local normalized security events; OTLP JSON export", "stored": len(rows),
-            "duplicate_deliveries": duplicates, "alerts_by_category": {row["category"]: 1 for row in rows},
+            "duplicate_deliveries": duplicates, "alerts_by_category": dict(Counter(row["category"] for row in rows)),
             "otlp": otlp, "event_sha256": [digest(row) for row in rows]}

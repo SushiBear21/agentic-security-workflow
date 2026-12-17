@@ -60,6 +60,17 @@ def scan(observations, inventory, rules, cutoff):
             "decision": "hold" if findings or discovered.keys() - expected.keys() else "review eligible"}
 
 
+def remediate(source, plan, approval, rules):
+    """Apply a narrowly scoped change to a fixture only after exact review."""
+    if (approval != {"decision": "approve", "plan_sha256": digest(plan)}
+            or plan["asset"] != source["id"] or plan["before_sha256"] != digest(source)):
+        raise PermissionError("Unapproved or stale configuration change")
+    control = plan["control"]
+    if control not in rules[source["kind"]] or source["configuration"].get(control) is not False:
+        raise ValueError("Expected a known failing control")
+    return {**source, "configuration": {**source["configuration"], control: True}}
+
+
 def fixture(rules):
     cutoff = timestamp("2026-12-17T18:00:00+00:00")
     inventory, observed = [], []
@@ -73,13 +84,22 @@ def fixture(rules):
             observed.append({**asset, "configuration": values,
                              "observed_at": (cutoff - timedelta(hours=25 * index)).isoformat()})
     baseline = scan(observed, inventory, rules, cutoff)
-    fixed = {**observed[0], "configuration": dict.fromkeys(rules[observed[0]["kind"]], True)}
+    control = baseline["findings"][0]
+    plan = {"asset": control["asset"], "control": control["control"], "before_sha256": digest(observed[0])}
+    approval = {"decision": "approve", "plan_sha256": digest(plan)}
+    try:
+        remediate(observed[0], plan, {"decision": "approve", "plan_sha256": "0" * 64}, rules)
+    except PermissionError:
+        unapproved = True
+    else:
+        raise AssertionError("Receipt for another fixture change was accepted")
+    fixed = remediate(observed[0], plan, approval, rules)
     updated = [fixed, *observed[1:]]
     retest = scan(updated, inventory, rules, cutoff)
-    control = baseline["findings"][0]
     if control["state"] != "fail" or any(row["asset"] == fixed["id"] for row in retest["findings"]):
         raise AssertionError("Remediation retest did not clear the exact fixture finding")
     return {"scope": "synthetic snapshot and corrective retest", "cutoff": cutoff.isoformat(),
             "baseline": baseline, "retest": retest,
             "change_receipt": {"finding": control, "before_sha256": digest(observed[0]),
-                               "after_sha256": digest(fixed), "independent_closure": "pending"}}
+                               "after_sha256": digest(fixed), "plan_sha256": approval["plan_sha256"],
+                               "unapproved_change_denied": unapproved, "independent_closure": "pending"}}

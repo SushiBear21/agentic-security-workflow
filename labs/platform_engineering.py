@@ -43,6 +43,16 @@ def ot_boundary(source):
             "review_state": "passive tabletop; operations and safety approval pending"}
 
 
+def gpu_reference(manifest):
+    job, = (row for row in manifest["items"] if row["kind"] == "Job")
+    job["metadata"]["name"] = "gpu-inference-reference"
+    pod = job["spec"]["template"]["spec"]
+    pod["nodeSelector"] = {"portfolio.example/gpu-pool": "restricted"}
+    limits = pod["containers"][0]["resources"]["limits"]
+    limits["nvidia.com/gpu"] = 1
+    return job
+
+
 def customer(data):
     tenancy_checks = data["tenant-privacy"]["checks"]
     restore = data["resilience"]
@@ -72,6 +82,7 @@ def main():
     parser.add_argument("--kube-report", type=Path, required=True)
     parser.add_argument("--ot-source", type=Path, required=True)
     args = parser.parse_args()
+    gpu_job = gpu_reference(read(ROOT / "infra/kubernetes/offline-assurance.json"))
     kube = read(args.kube_report)
     if not kube["runtime_checks"] or not all(kube["runtime_checks"].values()) or not all(kube["application_checks"].values()):
         raise ValueError("Kubernetes execution evidence failed")
@@ -81,7 +92,7 @@ def main():
         records = {"kubernetes-edge": kube, "ai-spm": fixture(AI_RULES), "cloud-spm": fixture(CLOUD_RULES),
                    "tenant-privacy": tenancy(root / "tenant.db", signer), "model-lifecycle": lifecycle(signer),
                    "resilience": recovery(root), "security-data": events(root / "events.db"),
-                   "gpu-profile": {"measured_workload": "CPU fixture", "gpu_execution": "pending hardware",
+                   "gpu-profile": {"measured_workload": "CPU fixture", "gpu_execution": "pending hardware", "manifest_sha256": digest(gpu_job),
                                    "deployment_requirements": ["dedicated accelerator pool", "approved device plugin",
                                                                "driver inventory", "tenant-aware placement"]},
                    "azure-reference": azure(read(ROOT / "infra/azure/private-ai-reference.json")),
@@ -90,6 +101,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     for key, record in records.items():
         (args.output / (key + ".json")).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    (args.output / "gpu-job.json").write_text(json.dumps(gpu_job, indent=2) + "\n", encoding="utf-8")
     (args.output / "CHECKED_OUT_SHA").write_text(os.environ.get("GITHUB_SHA", "local execution") + "\n", encoding="ascii")
     lines = [f"{sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in sorted(args.output.iterdir())]
     (args.output / "SHA256SUMS").write_text("".join(lines), encoding="ascii")

@@ -96,6 +96,17 @@
                     "mountPath": "/run/portfolio",
                     "readOnly": true
                   }
+                ],
+                "env": [
+                  {
+                    "name": "PORTFOLIO_PROBE_IP",
+                    "valueFrom": {
+                      "configMapKeyRef": {
+                        "name": "assurance-network",
+                        "key": "target"
+                      }
+                    }
+                  }
                 ]
               }
             ],
