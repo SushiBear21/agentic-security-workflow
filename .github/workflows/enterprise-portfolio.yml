@@ -1,0 +1,53 @@
+name: Enterprise engineering and governance evidence
+on:
+  pull_request:
+    paths: ['labs/enterprise_*.py', '.github/workflows/enterprise-portfolio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run engineering and governance exercises
+        run: |
+          python -m pip install 'cryptography==51.0.1' 'PyJWT==2.15.1'
+          python -m labs.enterprise_portfolio build --output evidence
+      - name: Reperform the release evidence checks in a separate process
+        run: |
+          python -m labs.enterprise_portfolio audit --output evidence --revision "$GITHUB_SHA"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          p = Path("evidence/performance.json")
+          original = p.read_bytes()
+          try:
+              p.write_bytes(original + b"\n")
+              import os
+              import subprocess
+              import sys
+              rejected = subprocess.run([sys.executable, "-m", "labs.enterprise_portfolio", "audit",
+                                         "--output", "evidence", "--revision", os.environ["GITHUB_SHA"]],
+                                        capture_output=True, text=True)
+              if rejected.returncode == 0 or "does not match signed statement" not in rejected.stderr:
+                  raise SystemExit("Unexpected evidence recheck outcome")
+          finally:
+              p.write_bytes(original)
+          PY
+          python -m labs.enterprise_portfolio audit --output evidence --revision "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enterprise-portfolio-evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
