@@ -20,19 +20,35 @@ def dspm(records):
     return sorted(findings, key=lambda row: (-row["priority"], row["id"]))
 
 
+def apply_data_remediation(record, plan, approval):
+    if (approval != {"decision": "approve", "plan_sha256": digest(plan)}
+            or plan["asset_sha256"] != digest(record)):
+        raise PermissionError("A current exact remediation approval is required")
+    changes = plan["changes"]
+    if (set(changes) != {"public", "entitlements"} or changes["public"] is not False
+            or not set(changes["entitlements"]) <= set(record["entitlements"])):
+        raise ValueError("Remediation must reduce fixture exposure")
+    return {**record, **changes}
+
+
 def data_posture():
     records = [{"id": "training-store", "classification": "restricted", "entitlements": ["data-owner", "guest"],
                 "public": True}, {"id": "training-docs", "classification": "internal", "entitlements": ["employee"],
                 "public": False}]
     before = dspm(records)
     plan = {"asset_sha256": digest(records[0]), "changes": {"public": False, "entitlements": ["data-owner"]}}
-    approval = digest(plan)
-    if approval != digest(plan) or plan["asset_sha256"] != digest(records[0]):
-        raise PermissionError("Review required")
-    after = dspm([{**records[0], **plan["changes"]}, records[1]])
+    approval = {"decision": "approve", "plan_sha256": digest(plan)}
+    for record, receipt in ((records[0], None), ({**records[0], "public": False}, approval)):
+        try:
+            apply_data_remediation(record, plan, receipt)
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("Unapproved or stale remediation was accepted")
+    after = dspm([apply_data_remediation(records[0], plan, approval), records[1]])
     if len(before) != 1 or after:
         raise ValueError("Data entitlement retest failed")
-    return {"before": before, "after": after, "fixture_approval_sha256": approval,
+    return {"before": before, "after": after, "fixture_approval_sha256": approval["plan_sha256"], "negative_remediation_checks": 2,
             "scope": "catalog of preclassified data; production discovery pending"}
 
 

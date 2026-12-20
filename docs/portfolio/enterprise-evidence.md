@@ -39,10 +39,19 @@ Download the Enterprise engineering and governance evidence artifact from the pu
 
 ## Operating evidence checklist
 
-1. Provide the approved AWS sandbox, region, budget ceiling, operating window and teardown owner. Use synthetic inputs and a restricted pilot.
-2. Pick the hosted model and persistent Kubernetes environment. Approve the workspaces, endpoint test scope, telemetry sources and retention before the pilot.
-3. Name the pilot customer or users, technical reviewer and risk approver. Capture real acceptance and an independent reproduction receipt.
-4. Run sustained operation against agreed availability, recovery and performance targets. Retain changes, incident records, monitoring history and an evidence allowlist. Map that history to the selected FedRAMP scope.
-5. Identify a stewarded upstream project or an independently governed repository. Track submitted tests, review disposition and acceptance.
+Use one authorized pilot environment to collect evidence for the cloud, model, Kubernetes, SOC, FedRAMP, reliability and MLOps gaps. Record the account or sandbox alias, region, cost ceiling, operating window and teardown owner. Share access through scoped roles.
+
+| Gap | Action and acceptance evidence |
+| --- | --- |
+| Production AWS | Approve the account, region, spend and cutoff. Use the protected staging workflow. Save the reviewed plan, immutable revision, smoke tests, operational logs and cost report. |
+| Hosted-model safety | Approve the provider, model, request budget and synthetic dataset. Run deterministic guards and bounded behavioral regressions. Keep versions, outcome counts, latency and any failures. |
+| Enterprise Kubernetes | Assign a cluster owner and operating window. Deploy a pinned workload. Preserve access reviews, policy tests, upgrade records, health metrics and the restore drill. |
+| SOC | Authorize one endpoint feed and one AWS feed. Verify ingestion lag, fields, deduplication and triage end to end on approved benign events. |
+| Commercial delivery | Recruit a named pilot cohort, approve the release, and collect activation, repeated use, feedback and the next release decision. |
+| Independent assurance | Assign a reviewer separate from implementation. Give them the exact revision, reproduction commands and acceptance criteria. Preserve their findings and retest dispositions. |
+| Upstream contribution | Identify a licensed upstream with an independent maintainer and contribution process. Submit a small tested change and retain the review and merge record. |
+| FedRAMP continuous monitoring | Define the live boundary, required indicators, evidence owners and cadence. Track operating evidence, gaps, corrective actions and independent review through the authorized reporting process. |
+| Operational reliability | Agree the SLO, recovery-time and recovery-point objectives before the pilot. Observe a sustained window, then measure a planned failure and restore against those objectives. |
+| Production MLOps | Approve actual model and evaluation data. Register versioned artifacts, measure performance and drift, promote by approval, and restore a known-good revision in a drill. |
 
 References include [ISO/IEC 42001](https://www.iso.org/standard/42001), [ISO/IEC 27001](https://www.iso.org/standard/27001), [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html), [SCIM Protocol](https://www.rfc-editor.org/rfc/rfc7644), and the [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj).
