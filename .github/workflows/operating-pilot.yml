@@ -1,0 +1,33 @@
+name: Operating pilot evidence rehearsal
+on:
+  pull_request:
+    paths:
+      - 'labs/operating_pilot.py'
+      - 'tests/test_operating_pilot.py'
+      - '.github/workflows/operating-pilot.yml'
+      - 'docs/portfolio/operating-pilot.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify all seven evidence routes
+        run: |
+          python -m unittest discover -s tests -p test_operating_pilot.py -v
+          mkdir pilot-evidence
+          python -m labs.operating_pilot --fixture --evidence-root pilot-evidence/fixtures --output pilot-evidence/review.json
+          printf '%s\n' "$GITHUB_SHA" > pilot-evidence/CHECKED_OUT_SHA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: operating-pilot-evidence
+          path: pilot-evidence/
+          if-no-files-found: error
