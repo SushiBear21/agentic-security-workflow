@@ -1,7 +1,7 @@
 name: Enterprise engineering and governance evidence
 on:
   pull_request:
-    paths: ['labs/enterprise_*.py', '.github/workflows/enterprise-portfolio.yml']
+    paths: ['labs/enterprise_*.py', 'labs/career_gap_acceptance.py', '.github/workflows/enterprise-portfolio.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,9 +45,15 @@ jobs:
               p.write_bytes(original)
           PY
           python -m labs.enterprise_portfolio audit --output evidence --revision "$GITHUB_SHA"
+      - name: Verify the five career-gap acceptance exercises
+        run: |
+          python -m labs.career_gap_acceptance --output career-gap-evidence
+          (cd career-gap-evidence && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: enterprise-portfolio-evidence
-          path: evidence/
+          path: |
+            evidence/
+            career-gap-evidence/
           if-no-files-found: error
           retention-days: 30
