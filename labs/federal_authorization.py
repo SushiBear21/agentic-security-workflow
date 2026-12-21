@@ -27,6 +27,12 @@ CONTROLS = {
     "SC-7": ("system-and-communications-protection", "Network", "Verify tenant isolation, approved connections and egress"),
     "SI-2": ("system-and-information-integrity", "Platform", "Validate patch policy and sample remediation"),
 }
+CNSSI_TABLES = {"AC": "D-1", "AU": "D-3", "CA": "D-4", "CM": "D-5",
+                "CP": "D-6", "SC": "D-18", "SI": "D-19"}
+IL5_REFERENCES = {"SC-7": ["3.7.3 impact scope", "5.9.1 Cloud Access Point", "5.9.2 network planes"],
+                  "CA-7": ["6.4 continuous monitoring and POA&Ms"]}
+SRG_COPY = "https://rmf.org/wp-content/uploads/2025/05/DoD-Cloud-Service-Provider-SRG-Jan-2025.pdf"
+
 SOURCES = {"aws-config": "AWS", "azure-policy": "Azure", "gcp-scc": "GCP"}
 REQUIRED = {("AWS", control) for control in CONTROLS} | {("Azure", "CM-6"), ("GCP", "SI-2")}
 
@@ -43,13 +49,17 @@ def crosswalk():
     for ident, (family, owner, evidence) in CONTROLS.items():
         rows.append({"control": ident, "fedramp_high_reference": HIGH + family + "/",
                      "owner": owner, "shared_test_objective": evidence,
-                     "il5": {"srg_source": SRG, "review_state": "pending", "cci_ids": [],
+                     "il5": {"srg_source": SRG, "public_review_copy": SRG_COPY,
+                             "related_sections": IL5_REFERENCES.get(ident, ["3.7.3 impact scope"]),
+                             "review_state": "pending", "cci_ids": [],
                              "action": "Verify applicable baseline, parameters, CCIs and customer responsibilities against approved SRG package"},
-                     "cnssi_1253": {"source": CNSSI, "review_state": "pending",
+                     "cnssi_1253": {"source": CNSSI, "edition": "2022", "appendix_d_table": CNSSI_TABLES[ident.split("-")[0]],
+                                    "review_state": "pending",
                                     "action": "Confirm CIA categorization, Appendix D selection, overlays, tailoring and inheritance"}})
     return {"scope": "selected FedRAMP High control comparison and DoD/NSS applicability worksheet", "rows": rows,
             "nss_categorization": {"confidentiality": "high", "integrity": "high", "availability": "moderate",
                                    "basis": "illustrative impact assumptions pending information type validation",
+                                   "selection_method": "preserve separate CIA values and review the Appendix D privacy baseline",
                                    "nss_overlay_selection": "pending mission owner and authorizing official review"}}
 
 

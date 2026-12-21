@@ -4,8 +4,8 @@ Open `authorization/index.html` and `leadership/index.html` from the workflow ar
 
 | Deliverable | Review artifact |
 | --- | --- |
-| FedRAMP High and IL5 crosswalk | Eight selected common control topics, official High family references, separate IL5 delta review, and explicit CCI and inheritance gaps |
-| CNSSI 1253 mapping | Candidate CIA values and a per-control worksheet for Appendix D selection, tailoring, overlay and inheritance approvals |
+| FedRAMP High and IL5 crosswalk | Eight selected common control topics, official High family references, public SRG sections and separate IL5 delta review, and explicit CCI and inheritance gaps |
+| CNSSI 1253 mapping | Candidate CIA values and per-control Appendix D table references for baseline selection, tailoring, overlay and inheritance approvals |
 | AWS GovCloud architecture | Reference boundary and responsibilities below, with a linked supplemental AWS design receipt |
 | SSP and POA&M | Generated linked JSON with provisional ownership, control descriptions, milestones, evidence IDs and review status |
 | Simulated 3PAO | Evidence request and test plan, fixture observations and retest workflow |
