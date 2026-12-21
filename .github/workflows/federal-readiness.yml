@@ -1,0 +1,65 @@
+name: Federal readiness and leadership evidence
+on:
+  pull_request:
+    paths:
+      - 'labs/federal_authorization.py'
+      - 'tests/test_federal_authorization.py'
+      - 'docs/portfolio/federal-readiness.md'
+      - '.github/workflows/federal-readiness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: b96b2d325bc0b2fbdda2dedf4a277b206d06a000
+          path: _readiness_aws
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 8fea560a026c5e9c738d2bdf4b628cf03b8a968b
+          path: _leadership
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: SushiBear21/secure-enterprise-rag
+          ref: 193d12e6c8ff194985d2c917e1d4a04b7f150e54
+          path: _rag
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test and generate the authorization rehearsal
+        run: |
+          python -m pip install -r requirements.txt
+          mkdir evidence
+          printf '%s\n' "$GITHUB_SHA" > evidence/CHECKED_OUT_SHA
+          python -m unittest discover -s tests -p test_federal_authorization.py -v
+          (cd _readiness_aws && python -m tower.shared_aws_evidence --output ../evidence/aws-design)
+          python -m labs.federal_authorization --shared evidence/aws-design/shared-aws-index.json --output evidence/authorization
+          (cd evidence/authorization && sha256sum -c SHA256SUMS)
+          cp docs/portfolio/federal-readiness.md evidence/
+      - name: Reproduce five leadership projects and their acceptance checks
+        run: |
+          (cd _rag && python -m unittest discover -s tests/security -v)
+          python _rag/tests/security/test_defensive_evaluation.py --output evidence/rag.json
+          (cd _leadership && python -m unittest discover -s tests -p 'test_leadership*.py' -v)
+          (cd _leadership && python -m labs.leadership_portfolio --output ../evidence/leadership)
+          (cd _leadership && python -m labs.leadership_acceptance --rag ../evidence/rag.json --output ../evidence/leadership-acceptance)
+          (cd evidence/leadership && sha256sum -c SHA256SUMS)
+          (cd evidence/leadership-acceptance && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: federal-readiness-evidence
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
