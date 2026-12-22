@@ -14,6 +14,7 @@ from labs.assurance_signing import signature, verify
 from labs.enterprise_defense import benchmark, data_posture, dataset_integrity, exposure_lab, network
 from labs.enterprise_governance import (architecture, delivery_lab, leadership, management_system,
                                        multicloud, product, regulatory, risk_model, third_party)
+from labs.enterprise_risk_governance import dashboard as risk_dashboard, review as risk_review
 from labs.enterprise_identity import federated_identity, orchestration
 from labs.enterprise_performance import finops, inference, load_test
 
@@ -62,6 +63,7 @@ def build(args):
     if not all(net["checks"].values()):
         raise ValueError("Network policy regression")
     risk = risk_model()
+    three_lines = risk_review()
     packet = {
         "performance": load, "privileged-identity": identity, "dspm": data_posture(), "research": research,
         "gpu-operations": accelerator, "finops": economics, "sase": net, "exposure": exposure_lab(),
@@ -69,6 +71,7 @@ def build(args):
         "regulatory": regulatory(), "detection": detection, "delivery": delivery_lab(research, training),
         "iso-management": management_system(), "quantitative-risk": risk, "leadership": leadership(),
         "third-party-trust": third_party(), "multicloud": multicloud(),
+        "three-lines-risk": three_lines,
         "security-finance": {"scenario": risk, "capacity_economics": economics,
                              "decision": "review the proposed control and the current utilization baseline",
                              "budget_authorized": False},
@@ -76,6 +79,9 @@ def build(args):
     args.output.mkdir(parents=True, exist_ok=False)
     for key, value in packet.items():
         write(args.output / (key + ".json"), value)
+    (args.output / "executive-risk.html").write_text(risk_dashboard(three_lines), encoding="utf-8")
+    print(json.dumps({"three_lines_risk": three_lines["summary"],
+                      "risk_decisions": {row["risk_id"]: row["state"] for row in three_lines["risks"]}}))
     revision = os.getenv("GITHUB_SHA", "local-execution")
     statement = manifest(args.output, revision)
     signer = Ed25519PrivateKey.generate()

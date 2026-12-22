@@ -97,23 +97,30 @@ def management_system():
             "certification": "pending external assessment"}
 
 
-def risk_model():
-    seed = 20261220
+def annual_loss_comparison(before, after, magnitude_range, *, seed=20261220, draws=5000):
+    """Pair annual scenarios on the same sampled opportunities and severity."""
+    low, mode, high = magnitude_range
+    if not (0 <= after <= before <= 1 and 0 <= low <= mode <= high
+            and type(draws) is int and draws > 0):
+        raise ValueError("Invalid loss assumptions")
     rng = Random(seed)
-    draws = 5000
     baseline, post = [], []
-    annual_control_cost = 45000
     for _ in range(draws):
         opportunities = [rng.random() for _ in range(12)]
-        magnitude = rng.triangular(20000, 600000, 120000)
-        baseline.append(sum(number < .13 for number in opportunities) * magnitude)
-        post.append(sum(number < .06 for number in opportunities) * magnitude)
+        magnitude = rng.triangular(low, high, mode)
+        baseline.append(sum(number < before for number in opportunities) * magnitude)
+        post.append(sum(number < after for number in opportunities) * magnitude)
 
     def summarize(values):
         ordered = sorted(values)
         return {"expected_usd": round(fmean(values)), "p90_usd": round(ordered[ceil(.9 * len(values)) - 1])}
 
-    left, right = summarize(baseline), summarize(post)
+    return summarize(baseline), summarize(post)
+
+
+def risk_model():
+    seed, draws, annual_control_cost = 20261220, 5000, 45000
+    left, right = annual_loss_comparison(.13, .06, (20000, 120000, 600000), seed=seed, draws=draws)
     return {"method": "FAIR-informed scenario using frequency and loss magnitude",
             "scope": "synthetic decision model, inputs require calibration",
             "seed": seed, "trials": draws, "baseline": left, "with_control": right,

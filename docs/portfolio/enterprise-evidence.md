@@ -55,3 +55,5 @@ Use one authorized pilot environment to collect evidence for the cloud, model, K
 | Production MLOps | Approve actual model and evaluation data. Register versioned artifacts, measure performance and drift, promote by approval, and restore a known-good revision in a drill. |
 
 References include [ISO/IEC 42001](https://www.iso.org/standard/42001), [ISO/IEC 27001](https://www.iso.org/standard/27001), [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html), [SCIM Protocol](https://www.rfc-editor.org/rfc/rfc7644), and the [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj).
+
+The [Three Lines risk exercise](three-lines-risk.md) extends the FAIR model with an executive report, control challenges, treatment validation, exception expiry and remediation evidence.

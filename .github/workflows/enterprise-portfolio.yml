@@ -1,7 +1,7 @@
 name: Enterprise engineering and governance evidence
 on:
   pull_request:
-    paths: ['labs/enterprise_*.py', 'labs/career_gap_acceptance.py', '.github/workflows/enterprise-portfolio.yml']
+    paths: ['labs/enterprise_*.py', 'labs/career_gap_acceptance.py', 'tests/test_enterprise_risk_governance.py', '.github/workflows/enterprise-portfolio.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
       - name: Run engineering and governance exercises
         run: |
           python -m pip install 'cryptography==51.0.1' 'PyJWT==2.15.1'
+          python -m unittest discover -s tests -p test_enterprise_risk_governance.py -v
           python -m labs.enterprise_portfolio build --output evidence
       - name: Reperform the release evidence checks in a separate process
         run: |
