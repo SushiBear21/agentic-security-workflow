@@ -15,6 +15,8 @@ from labs.enterprise_defense import benchmark, data_posture, dataset_integrity, 
 from labs.enterprise_governance import (architecture, delivery_lab, leadership, management_system,
                                        multicloud, product, regulatory, risk_model, third_party)
 from labs.enterprise_risk_governance import dashboard as risk_dashboard, review as risk_review
+from labs.enterprise_governance_extensions import architecture_board, board, board_dashboard, data_transformation, knowledge_graph, regulatory as finance_regulatory
+from labs.enterprise_strategy import acquisitions, capture, customers, finance, product_strategy, transformation
 from labs.enterprise_identity import federated_identity, orchestration
 from labs.enterprise_performance import finops, inference, load_test
 
@@ -64,6 +66,17 @@ def build(args):
         raise ValueError("Network policy regression")
     risk = risk_model()
     three_lines = risk_review()
+    investment = finance()
+    program = transformation(investment)
+    program["observed_lab_telemetry"] = {
+        "gateway_attempts": sum(row["attempts"] for row in load["runs"]),
+        "gateway_policy_denials": sum(row["denials"] for row in load["runs"]),
+        "detection_cases": detection["cases"],
+        "summary_sources": ["performance.json", "detection.json"],
+        "scope": "mock gateway and authored detection fixtures",
+    }
+    m_and_a = acquisitions()
+    regulations = finance_regulatory()
     packet = {
         "performance": load, "privileged-identity": identity, "dspm": data_posture(), "research": research,
         "gpu-operations": accelerator, "finops": economics, "sase": net, "exposure": exposure_lab(),
@@ -72,6 +85,12 @@ def build(args):
         "iso-management": management_system(), "quantitative-risk": risk, "leadership": leadership(),
         "third-party-trust": third_party(), "multicloud": multicloud(),
         "three-lines-risk": three_lines,
+        "transformation-program": program, "ma-integration": m_and_a,
+        "ai-investment": investment, "financial-services-governance": regulations,
+        "federal-customer-success": customers(), "architecture-board": architecture_board(),
+        "board-report": board(three_lines, program, m_and_a, regulations),
+        "knowledge-graph": knowledge_graph(), "commercial-product": product_strategy(),
+        "data-security-transformation": data_transformation(), "federal-capture": capture(),
         "security-finance": {"scenario": risk, "capacity_economics": economics,
                              "decision": "review the proposed control and the current utilization baseline",
                              "budget_authorized": False},
@@ -82,6 +101,11 @@ def build(args):
     (args.output / "executive-risk.html").write_text(risk_dashboard(three_lines), encoding="utf-8")
     print(json.dumps({"three_lines_risk": three_lines["summary"],
                       "risk_decisions": {row["risk_id"]: row["state"] for row in three_lines["risks"]}}))
+    (args.output / "strategy-board.html").write_text(board_dashboard(packet), encoding="utf-8")
+    print(json.dumps({"strategy_suite": {"program_usd": program["total_budget_usd"],
+                       "acquisitions": len(m_and_a["targets"]), "portfolio_npv_usd": investment["portfolio_npv_usd"],
+                       "regulatory_timing_findings": regulations["board_reporting"]["open_timing_findings"],
+                       "board_decisions": len(packet["board-report"]["decision_requests"])}}))
     revision = os.getenv("GITHUB_SHA", "local-execution")
     statement = manifest(args.output, revision)
     signer = Ed25519PrivateKey.generate()
