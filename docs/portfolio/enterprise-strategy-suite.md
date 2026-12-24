@@ -1,6 +1,6 @@
 # Enterprise strategy and operating decisions
 
-Download the enterprise portfolio evidence artifact. These are fictional programs and control exercises. Employer names indicate the roles the evidence is designed to support.
+Open `strategy-board.html` in the enterprise portfolio evidence artifact to review the board decisions and all 12 workstreams. The program includes measured mock gateway and detection activity alongside separate business targets. These are fictional programs and control exercises. Employer names indicate the roles the evidence is designed to support.
 
 | # | Project | Artifact |
 | --- | --- | --- |

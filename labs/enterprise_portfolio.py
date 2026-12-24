@@ -15,7 +15,7 @@ from labs.enterprise_defense import benchmark, data_posture, dataset_integrity, 
 from labs.enterprise_governance import (architecture, delivery_lab, leadership, management_system,
                                        multicloud, product, regulatory, risk_model, third_party)
 from labs.enterprise_risk_governance import dashboard as risk_dashboard, review as risk_review
-from labs.enterprise_governance_extensions import architecture_board, board, data_transformation, knowledge_graph, regulatory as finance_regulatory
+from labs.enterprise_governance_extensions import architecture_board, board, board_dashboard, data_transformation, knowledge_graph, regulatory as finance_regulatory
 from labs.enterprise_strategy import acquisitions, capture, customers, finance, product_strategy, transformation
 from labs.enterprise_identity import federated_identity, orchestration
 from labs.enterprise_performance import finops, inference, load_test
@@ -68,6 +68,13 @@ def build(args):
     three_lines = risk_review()
     investment = finance()
     program = transformation(investment)
+    program["observed_lab_telemetry"] = {
+        "gateway_attempts": sum(row["attempts"] for row in load["runs"]),
+        "gateway_policy_denials": sum(row["denials"] for row in load["runs"]),
+        "detection_cases": detection["cases"],
+        "summary_sources": ["performance.json", "detection.json"],
+        "scope": "mock gateway and authored detection fixtures",
+    }
     m_and_a = acquisitions()
     regulations = finance_regulatory()
     packet = {
@@ -94,6 +101,7 @@ def build(args):
     (args.output / "executive-risk.html").write_text(risk_dashboard(three_lines), encoding="utf-8")
     print(json.dumps({"three_lines_risk": three_lines["summary"],
                       "risk_decisions": {row["risk_id"]: row["state"] for row in three_lines["risks"]}}))
+    (args.output / "strategy-board.html").write_text(board_dashboard(packet), encoding="utf-8")
     print(json.dumps({"strategy_suite": {"program_usd": program["total_budget_usd"],
                        "acquisitions": len(m_and_a["targets"]), "portfolio_npv_usd": investment["portfolio_npv_usd"],
                        "regulatory_timing_findings": regulations["board_reporting"]["open_timing_findings"],

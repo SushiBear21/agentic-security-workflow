@@ -1,5 +1,7 @@
 """Regulated control evidence, defensive graph analysis, and board decisions."""
 
+from html import escape
+
 from app.workflow import digest
 from labs.enterprise_defense import apply_data_remediation, dspm
 from labs.enterprise_governance import architecture, third_party
@@ -117,3 +119,20 @@ def board(risk, program, m_and_a, regulations):
             "regulatory_findings": regulations["board_reporting"]["open_timing_findings"],
             "performance_targets": program["tracking"],
             "approvals": {"risk_acceptance": "pending", "recorded_by": "fictional board secretariat"}}
+
+
+def board_dashboard(packet):
+    board = packet["board-report"]
+    rows = "".join("<tr>" + "".join(f"<td>{escape(str(item[key]))}</td>" for key in ("topic", "proposal", "decision"))
+                   + "</tr>" for item in board["decision_requests"])
+    keys = ("transformation-program", "ma-integration", "three-lines-risk", "ai-investment",
+            "financial-services-governance", "federal-customer-success", "architecture-board",
+            "board-report", "knowledge-graph", "commercial-product", "data-security-transformation", "federal-capture")
+    links = "".join(f'<li><a href="{key}.json">{key.replace("-", " ").capitalize()}</a></li>' for key in keys)
+    return ("<!doctype html><html lang='en'><meta charset='utf-8'><title>Cybersecurity board review</title>"
+            "<style>body{font:16px system-ui;max-width:66rem;margin:2rem auto;padding:0 1rem}"
+            "table{border-collapse:collapse}td,th{padding:.65rem;text-align:left;border-bottom:1px solid #ddd}</style>"
+            "<h1>Cybersecurity board review</h1><p>Synthetic portfolio and operating decisions</p>"
+            f"<p>{board['open_remediations']} open remediations · {board['regulatory_findings']} timing finding</p>"
+            "<table><thead><tr><th>Topic</th><th>Proposal</th><th>Decision</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table><h2>Portfolio workstreams</h2><ul>{links}</ul></html>\n")
