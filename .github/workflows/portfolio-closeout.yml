@@ -77,6 +77,7 @@ jobs:
       - name: Rehearse the packaged runtime with networking disabled
         run: |
           docker build -f Dockerfile.assurance -t assurance-fixture .
+          docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --entrypoint python assurance-fixture -m labs.mission_safety --database /tmp/mission.sqlite > evidence/mission-container.json
           docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges assurance-fixture > evidence/container-runtime.json
           python -c 'import json; assert all(json.load(open("evidence/container-runtime.json"))["gates"].values())'
       - uses: hashicorp/setup-terraform@v3

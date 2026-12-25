@@ -10,6 +10,14 @@ from app.workflow import digest
 ROLES = {"workload": "request", "reviewer": "approve", "executor": "execute"}
 
 
+def delegation_allowed(tenant, resource, now, expiry, parent):
+    if parent is None:
+        return False
+    parent_tenant, parent_resource, parent_expiry, ancestor, revoked = parent
+    return (tenant == parent_tenant and resource == parent_resource and not revoked
+            and ancestor is None and now < expiry <= parent_expiry)
+
+
 class Ledger:
     def __init__(self, path, budget=3):
         self.path = Path(path)
@@ -44,10 +52,11 @@ class Ledger:
         if not 0 < expiry - now <= 60:
             raise ValueError("Lease lifetime must be between 1 and 60 seconds")
         with self.transaction() as db:
-            if parent and (not self.active(db, parent, tenant, resource, now)
-                           or db.execute("SELECT expiry, parent FROM leases WHERE id=?", (parent,)).fetchone()[0] < expiry
-                           or db.execute("SELECT parent FROM leases WHERE id=?", (parent,)).fetchone()[0] is not None):
-                raise ValueError("Delegation must preserve tenant, resource, expiry and depth")
+            if parent:
+                authority = db.execute("SELECT tenant, resource, expiry, parent, revoked FROM leases WHERE id=?",
+                                       (parent,)).fetchone()
+                if not delegation_allowed(tenant, resource, now, expiry, authority):
+                    raise ValueError("Delegation must preserve tenant, resource, expiry and depth")
             ident = uuid4().hex
             db.execute("INSERT INTO leases VALUES (?, ?, ?, ?, ?, 0)", (ident, tenant, resource, expiry, parent))
             self.audit(db, tenant, "delegate" if parent else "issue", "allow")
@@ -70,7 +79,9 @@ class Ledger:
 
     def step(self, operation, tenant, role, body, now):
         with self.transaction() as db:
-            result = self._step(db, operation, tenant, role, body, now)
+            protected = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mission_policy'").fetchone()
+            result = ({"state": "denied"} if protected else
+                      self._step(db, operation, tenant, role, body, now))
             self.audit(db, tenant, operation, result["state"])
             return result
 

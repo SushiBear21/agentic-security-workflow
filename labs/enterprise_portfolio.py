@@ -17,6 +17,7 @@ from labs.enterprise_governance import (architecture, delivery_lab, leadership, 
 from labs.enterprise_risk_governance import dashboard as risk_dashboard, review as risk_review
 from labs.enterprise_governance_extensions import architecture_board, board, board_dashboard, data_transformation, knowledge_graph, regulatory as finance_regulatory
 from labs.enterprise_strategy import acquisitions, capture, customers, finance, product_strategy, transformation
+from labs.mission_safety import exercise as mission_exercise
 from labs.enterprise_identity import federated_identity, orchestration
 from labs.enterprise_performance import finops, inference, load_test
 
@@ -58,6 +59,7 @@ def build(args):
         identity = federated_identity(directory / "identity.sqlite", key)
         agents = orchestration(directory / "agents.sqlite", key)
         training = dataset_integrity(key)
+        mission = mission_exercise(directory / "mission.sqlite")
     review = architecture()
     if review["decision"] != "hold" or architecture(20)["decision"] != "review":
         raise ValueError("Architecture exception did not expire at the configured boundary")
@@ -84,7 +86,7 @@ def build(args):
         "regulatory": regulatory(), "detection": detection, "delivery": delivery_lab(research, training),
         "iso-management": management_system(), "quantitative-risk": risk, "leadership": leadership(),
         "third-party-trust": third_party(), "multicloud": multicloud(),
-        "three-lines-risk": three_lines,
+        "three-lines-risk": three_lines, "mission-safety": mission,
         "transformation-program": program, "ma-integration": m_and_a,
         "ai-investment": investment, "financial-services-governance": regulations,
         "federal-customer-success": customers(), "architecture-board": architecture_board(),
@@ -106,6 +108,8 @@ def build(args):
                        "acquisitions": len(m_and_a["targets"]), "portfolio_npv_usd": investment["portfolio_npv_usd"],
                        "regulatory_timing_findings": regulations["board_reporting"]["open_timing_findings"],
                        "board_decisions": len(packet["board-report"]["decision_requests"])}}))
+    print(json.dumps({"mission_safety": {"cases": len(mission["cases"]), "effects": mission["effects"],
+                       "delegation": mission["delegation"], "boundary_detections": mission["boundary_detections"]}}))
     revision = os.getenv("GITHUB_SHA", "local-execution")
     statement = manifest(args.output, revision)
     signer = Ed25519PrivateKey.generate()
