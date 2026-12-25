@@ -1,3 +1,5 @@
+from contextlib import closing
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import sqlite3
@@ -40,7 +42,9 @@ class MissionSafetyTests(unittest.TestCase):
             result = exercise(path)
             self.assertTrue(any(row.get("context", {}).get("actor") == "planner-a"
                                 for row in result["audit"]["audit"]))
-            with sqlite3.connect(path) as db:
-                db.execute("UPDATE audit SET row='{}' WHERE seq=1")
-            with self.assertRaises((ValueError, KeyError)):
+            with closing(sqlite3.connect(path)) as db, db:
+                raw = db.execute("SELECT row FROM audit WHERE seq=1").fetchone()[0]
+                changed = {**json.loads(raw), "outcome": "modified"}
+                db.execute("UPDATE audit SET row=? WHERE seq=1", (json.dumps(changed),))
+            with self.assertRaisesRegex(ValueError, "Audit integrity check failed"):
                 Ledger(path).snapshot()
