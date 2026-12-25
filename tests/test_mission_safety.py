@@ -1,7 +1,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import sqlite3
 import unittest
 
+from labs.durable_agent import Ledger
 from labs.mission_safety import evaluate_behavior, exercise, finite_delegation_check, MissionLedger
 
 
@@ -22,12 +24,23 @@ class MissionSafetyTests(unittest.TestCase):
             lab = MissionLedger(Path(folder) / "missing.sqlite", config)
             request = {"mission": "m", "safety_case": lab.case, "body": {}}
             self.assertEqual(lab.step("runner", "execute", request, 20)["boundary_reason"], "safety case invalid")
-            lab = MissionLedger(Path(folder) / "valid.sqlite", dict(config, model_evidence="fixture"))
+            lab = MissionLedger(Path(folder) / "valid.sqlite", dict(config, model_evidence="a" * 64))
             self.assertEqual(lab.step("runner", "execute", dict(request, safety_case=lab.case), 50)
                              ["boundary_reason"], "safety case invalid")
             with self.assertRaisesRegex(ValueError, "policy mismatch"):
-                MissionLedger(Path(folder) / "valid.sqlite", dict(config, model_evidence="fixture", budget=3))
+                MissionLedger(Path(folder) / "valid.sqlite", dict(config, model_evidence="a" * 64, budget=3))
 
     def test_exhaustive_predicate_representative_domain(self):
         self.assertEqual(finite_delegation_check()["cases"], 432)
         self.assertFalse(evaluate_behavior({"routine": "review"})["admit"])
+
+    def test_forensic_chain_detects_modified_event(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "mission.sqlite"
+            result = exercise(path)
+            self.assertTrue(any(row.get("context", {}).get("actor") == "planner-a"
+                                for row in result["audit"]["audit"]))
+            with sqlite3.connect(path) as db:
+                db.execute("UPDATE audit SET row='{}' WHERE seq=1")
+            with self.assertRaises((ValueError, KeyError)):
+                Ledger(path).snapshot()

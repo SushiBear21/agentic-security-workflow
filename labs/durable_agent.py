@@ -42,10 +42,12 @@ class Ledger:
             db.close()
 
     @staticmethod
-    def audit(db, tenant, operation, outcome):
+    def audit(db, tenant, operation, outcome, context=None):
         previous = db.execute("SELECT seq, sha FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
         row = {"tenant": tenant, "operation": operation, "outcome": outcome,
                "sequence": previous[0] + 1 if previous else 1, "previous_sha256": previous[1] if previous else None}
+        if context is not None:
+            row["context"] = context
         db.execute("INSERT INTO audit VALUES (?, ?, ?)", (row["sequence"], json.dumps(row), digest(row)))
 
     def issue(self, tenant, resource, now, expiry, parent=None):

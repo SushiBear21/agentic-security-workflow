@@ -3,6 +3,7 @@
 import argparse
 from itertools import product
 import json
+import re
 from pathlib import Path
 from types import MappingProxyType
 
@@ -43,8 +44,11 @@ class MissionLedger:
         self.config = MappingProxyType(config.copy())
         if (set(config) != {"mission", "tenant", "resource", "budget", "expires", "model_evidence"}
                 or type(config["budget"]) is not int or config["budget"] < 1
-                or type(config["expires"]) is not int or not config["mission"]
-                or not config["tenant"] or not config["resource"]):
+                or type(config["expires"]) is not int
+                or any(not isinstance(config[name], str) or not config[name] for name in ("mission", "tenant", "resource"))
+                or (config["model_evidence"] is not None and
+                    (not isinstance(config["model_evidence"], str)
+                     or not re.fullmatch(r"[a-f0-9]{64}", config["model_evidence"])))):
             raise ValueError("Invalid mission policy")
         self.case = digest(dict(self.config))
         self.ledger = Ledger(path, budget=config["budget"])
@@ -86,7 +90,9 @@ class MissionLedger:
             # Audit trusted operation metadata and stable reason codes only.
             if operation not in {"request", "approve", "execute"}:
                 operation = "unknown"
-            self.ledger.audit(db, config["tenant"], operation, result["state"] + ": " + reason)
+            self.ledger.audit(db, config["tenant"], operation, result["state"] + ": " + reason,
+                              context={"actor": caller if role else "unknown", "mission": config["mission"],
+                                       "safety_case_sha256": self.case})
             return {**result, "boundary_reason": reason}
 
     def boundary(self, role, operation, request, now):
