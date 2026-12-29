@@ -1,4 +1,5 @@
 """Contractor-side practice planning over the existing fictional service model."""
+from labs.practice_operations import operating_review
 from tower.practice_simulation import model
 
 SCALE = 3
@@ -69,6 +70,7 @@ def build():
                         "Service direct-cost ratios already include labor; staffing is a capacity reference",
                         "Qualified capture pipeline and probability-weighted value are excluded from annual revenue"],
         "baseline": base,
+        "operating_review": operating_review(base),
         "forecast_sensitivity": {
             label: {"contribution_usd": case["contribution_usd"],
                     "variance_usd": case["contribution_usd"] - base["contribution_usd"]}

@@ -4,6 +4,7 @@ on:
     paths:
       - 'labs/**'
       - 'tests/test_leadership_portfolio.py'
+      - 'tests/test_practice_operations.py'
       - 'tests/test_leadership_acceptance.py'
       - '.github/workflows/leadership-portfolio.yml'
       - 'docs/portfolio/leadership-labs.md'
@@ -31,6 +32,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p 'test_leadership_portfolio.py' -v
+      - run: python -m unittest discover -s tests -p 'test_practice_operations.py' -v
       - name: Reproduce and verify all five evidence exports
         run: |
           python -m labs.leadership_portfolio --output leadership-evidence
